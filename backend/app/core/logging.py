@@ -1,5 +1,5 @@
-import os
 import logging
+import os
 import time
 
 import logging_loki
@@ -35,9 +35,7 @@ def setup_logging(app: FastAPI):
     @app.middleware("http")
     async def log_requests(request: Request, call_next):
         start_time = time.time()
-        client_ip = request.headers.get(
-            "x-real-ip", request.client.host if request.client else "-"
-        )
+        client_ip = request.headers.get("x-real-ip", request.client.host if request.client else "-")
         try:
             response = await call_next(request)
         except Exception:

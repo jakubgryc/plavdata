@@ -1,8 +1,8 @@
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 
-from app.models import ClubRecord, Result, Swimmer, Discipline, AgeCategory, Course
 from app.constants import DNF_THRESHOLD, EXCLUDED_COMPETITION_LOCATIONS
 from app.db import SessionLocal
+from app.models import AgeCategory, ClubRecord, Course, Discipline, Result, Swimmer
 
 # Disciplines that have club records, per stroke code
 RECORD_DISCIPLINES = [
@@ -31,8 +31,7 @@ def _find_best_results_for_course(db, course_length: int):
         f"{distance} {stroke_code}"
         for stroke_code, distances in RECORD_DISCIPLINES
         for distance in distances
-        if (f"{distance} {stroke_code}", course_length)
-        not in EXCLUDED_DISCIPLINE_COURSES
+        if (f"{distance} {stroke_code}", course_length) not in EXCLUDED_DISCIPLINE_COURSES
     ]
 
     ranked = (
@@ -122,9 +121,7 @@ def update_club_records():
 
                 # If one of the duplicates already points at the winning
                 # result, keep that one; otherwise repoint the first row.
-                winner = next(
-                    (r for r in records if r.result_id == row.result_id), None
-                )
+                winner = next((r for r in records if r.result_id == row.result_id), None)
                 if winner is None:
                     winner = records[0]
                     winner.result_id = row.result_id

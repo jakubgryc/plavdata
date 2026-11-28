@@ -1,5 +1,4 @@
 from datetime import datetime
-from typing import List, Optional
 
 from pydantic import BaseModel, model_validator
 from pydantic.alias_generators import to_camel
@@ -58,7 +57,7 @@ class BaseSwimmerOut(BaseSwimmerModel):
 class GroupedSwimmersOut(BaseModel):
     group_id: int
     group: str  # Czech display name of the group
-    swimmers: List[BaseSwimmerOut]
+    swimmers: list[BaseSwimmerOut]
 
     class Config:
         from_attributes = True
@@ -69,8 +68,8 @@ class SwimmerOut(BaseSwimmerModel):
     name: str
     surname: str
     birth_year: int
-    current_age: Optional[int] = None
-    group: Optional[str] = None  # Czech display name of the swimmer's group
+    current_age: int | None = None
+    group: str | None = None  # Czech display name of the swimmer's group
     sex: str
 
     @classmethod
@@ -121,12 +120,12 @@ class PersonalBestOut(BaseModel):
     swimmer: SwimmerOut
     discipline: DisciplineOut
     course: CourseOut
-    age_at_pb: Optional[int] = None
+    age_at_pb: int | None = None
     time: int
-    points: Optional[int] = None
-    split_time: Optional[bool] = None
-    relay_part: Optional[bool] = None
-    competition_location: Optional[str] = None
+    points: int | None = None
+    split_time: bool | None = None
+    relay_part: bool | None = None
+    competition_location: str | None = None
     date: datetime
 
     @classmethod
@@ -142,9 +141,7 @@ class PersonalBestOut(BaseModel):
         return cls(
             swimmer=SwimmerOut.with_age(swimmer),
             discipline=DisciplineOut.rename_freestyle(discipline),
-            course=CourseOut(
-                type=personal_best.course.type, length=personal_best.course.length
-            ),
+            course=CourseOut(type=personal_best.course.type, length=personal_best.course.length),
             age_at_pb=age_at_pb,
             time=personal_best.time,
             split_time=personal_best.split_time,
@@ -161,12 +158,12 @@ class PersonalBestOut(BaseModel):
 class PersonalBestStrippedOut(BaseModel):
     discipline: DisciplineOut
     course: CourseOut
-    age_at_pb: Optional[int] = None
+    age_at_pb: int | None = None
     time: int
-    points: Optional[int] = None
-    split_time: Optional[bool] = None
-    relay_part: Optional[bool] = None
-    competition_location: Optional[str] = None
+    points: int | None = None
+    split_time: bool | None = None
+    relay_part: bool | None = None
+    competition_location: str | None = None
     date: datetime
 
     class Config:
@@ -176,10 +173,10 @@ class PersonalBestStrippedOut(BaseModel):
 class BaseResultOut(BaseModel):
     time: int
     comparison_to_best: int
-    split_time: Optional[bool] = None
-    relay_part: Optional[bool] = None
-    improvement: Optional[bool] = None
-    competition_location: Optional[str] = None
+    split_time: bool | None = None
+    relay_part: bool | None = None
+    improvement: bool | None = None
+    competition_location: str | None = None
     date: datetime
 
     class Config:
@@ -193,7 +190,7 @@ class ResultOut(BaseResultOut):
 
 class SwimmerResultOut(BaseModel):
     swimmer: SwimmerOut
-    results: List[ResultOut]
+    results: list[ResultOut]
 
     class Config:
         from_attributes = True
@@ -201,7 +198,7 @@ class SwimmerResultOut(BaseModel):
 
 class SwimmerPersonalBestOut(BaseModel):
     swimmer: SwimmerOut
-    personal_bests: List[PersonalBestStrippedOut]
+    personal_bests: list[PersonalBestStrippedOut]
 
     class Config:
         from_attributes = True
@@ -213,7 +210,7 @@ class RelaySwimmerInfo(BaseModel):
     name: str
     surname: str
     time: int
-    stroke: Optional[str] = None
+    stroke: str | None = None
 
     class Config:
         from_attributes = True
@@ -223,7 +220,7 @@ class RelaySwimmerInfo(BaseModel):
 
 class RelayResult(BaseModel):
     total_time: int
-    swimmers: List[RelaySwimmerInfo]
+    swimmers: list[RelaySwimmerInfo]
 
     class Config:
         from_attributes = True
@@ -232,8 +229,8 @@ class RelayResult(BaseModel):
 
 
 class BestRelayResponse(BaseModel):
-    relays: List[RelayResult]
-    best_time: Optional[int] = None
+    relays: list[RelayResult]
+    best_time: int | None = None
 
     class Config:
         alias_generator = to_camel
@@ -241,7 +238,7 @@ class BestRelayResponse(BaseModel):
 
 
 class TeamResult(BaseModel):
-    swimmers: List[RelaySwimmerInfo]
+    swimmers: list[RelaySwimmerInfo]
     total_time: int
 
     class Config:
@@ -251,7 +248,7 @@ class TeamResult(BaseModel):
 
 
 class EqualRelaysResponse(BaseModel):
-    teams: List[TeamResult]
+    teams: list[TeamResult]
     delta: int
     swimmers_per_relay: int
 
@@ -266,7 +263,7 @@ class SwimmerBasicInfo(BaseModel):
     name: str
     surname: str
     birth_year: int
-    group: Optional[str] = None  # Czech display name of the swimmer's group
+    group: str | None = None  # Czech display name of the swimmer's group
     sex: str
 
     class Config:
@@ -291,7 +288,7 @@ class TopResult(BaseModel):
     discipline: str
     time: int
     points: int
-    date: Optional[str]
+    date: str | None
 
     class Config:
         alias_generator = to_camel
@@ -311,7 +308,7 @@ class CompetitionResultDetailOut(BaseModel):
     discipline: str
     discipline_code: str
     time: int
-    points: Optional[int]
+    points: int | None
     improvement: bool
     comparison_to_best: int
     performance: float
@@ -326,10 +323,10 @@ class CompetitionResultDetailOut(BaseModel):
 class CompetitionDetail(BaseModel):
     competition_id: int
     name: str
-    date: Optional[str]
+    date: str | None
     location: str
-    pool_length: Optional[int] = None
-    results: List[CompetitionResultDetailOut]
+    pool_length: int | None = None
+    results: list[CompetitionResultDetailOut]
 
     class Config:
         alias_generator = to_camel
@@ -342,9 +339,9 @@ class PersonalBestDetail(BaseModel):
     time: int
     split_time: bool
     relay_part: bool
-    points: Optional[int]
-    date: Optional[str]
-    location: Optional[str]
+    points: int | None
+    date: str | None
+    location: str | None
 
     class Config:
         alias_generator = to_camel
@@ -352,8 +349,8 @@ class PersonalBestDetail(BaseModel):
 
 
 class PersonalBestsByCourse(BaseModel):
-    pb25m: List[PersonalBestDetail]
-    pb50m: List[PersonalBestDetail]
+    pb25m: list[PersonalBestDetail]
+    pb50m: list[PersonalBestDetail]
 
     class Config:
         alias_generator = to_camel
@@ -396,8 +393,8 @@ class RecordChanceOut(BaseModel):
     holder_surname: str
     beatable: bool
     holds_record: bool
-    pb_time: Optional[int] = None
-    gap: Optional[int] = None
+    pb_time: int | None = None
+    gap: int | None = None
 
     class Config:
         from_attributes = True
@@ -409,12 +406,12 @@ class SwimmerClubRecord(BaseModel):
     result_id: int
     course_length: int
     discipline_code: str
-    age_categories: List[str]
+    age_categories: list[str]
     time: int
     date: datetime
-    competition_location: Optional[str] = None
-    split_time: Optional[bool] = None
-    relay_part: Optional[bool] = None
+    competition_location: str | None = None
+    split_time: bool | None = None
+    relay_part: bool | None = None
 
     class Config:
         from_attributes = True
@@ -425,14 +422,14 @@ class SwimmerClubRecord(BaseModel):
 class SwimmerProfileResponse(BaseModel):
     basic_info: SwimmerBasicInfo
     stats: SwimmerStats
-    top_results: List[TopResult]
-    starts_by_year: List[StartsByYear]
-    competitions: List[CompetitionDetail]
+    top_results: list[TopResult]
+    starts_by_year: list[StartsByYear]
+    competitions: list[CompetitionDetail]
     personal_bests: PersonalBestsByCourse
     starts_by_stroke: StartsByStroke
-    quarterly_improvements: List[QuarterlyImprovement]
-    club_records: List[SwimmerClubRecord]
-    record_chances: List[RecordChanceOut]
+    quarterly_improvements: list[QuarterlyImprovement]
+    club_records: list[SwimmerClubRecord]
+    record_chances: list[RecordChanceOut]
 
     class Config:
         alias_generator = to_camel
@@ -443,7 +440,7 @@ class SwimmerSearchResult(BaseModel):
     id: int
     name: str
     surname: str
-    group: Optional[str] = None  # Czech display name of the swimmer's group
+    group: str | None = None  # Czech display name of the swimmer's group
     birth_year: int
 
     class Config:

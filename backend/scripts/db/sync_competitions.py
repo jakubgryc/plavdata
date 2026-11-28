@@ -1,5 +1,5 @@
-import asyncio
 import argparse
+import asyncio
 from datetime import date, datetime
 
 import requests
@@ -58,9 +58,7 @@ def filter_competitions_from_month(
         Filtered list of competition dictionaries
     """
     cutoff = date(year, month_from, 1)
-    return [
-        c for c in competitions if datetime.fromisoformat(c["endDate"]).date() >= cutoff
-    ]
+    return [c for c in competitions if datetime.fromisoformat(c["endDate"]).date() >= cutoff]
 
 
 def get_tag(db: Session, tag_data: dict) -> type[CompetitionTag]:
@@ -144,14 +142,10 @@ def store_competition(db: Session, comp_data: dict):
     competition.tags = tags  # Will be empty list if no tags
 
     action = "Added" if is_new else "Updated"
-    print(
-        f"{action}: {competition.title} ({competition.location}) - {competition.start_date}"
-    )
+    print(f"{action}: {competition.title} ({competition.location}) - {competition.start_date}")
 
 
-def sync_competitions(
-    year: int = None, month_from: int = None, create_tables: bool = False
-):
+def sync_competitions(year: int = None, month_from: int = None, create_tables: bool = False):
     """
     Sync competitions from CSPS API to database.
 
@@ -209,9 +203,7 @@ def sync_competitions(
 
             total_competitions += len(competitions_data)
             db.commit()
-            print(
-                f"✓ Synced {len(competitions_data)} competitions for {year_to_sync}\n"
-            )
+            print(f"✓ Synced {len(competitions_data)} competitions for {year_to_sync}\n")
             wait_random(0.4, 0.8)
 
         print(f"\n✓ Successfully synced {total_competitions} total competitions")
@@ -226,9 +218,7 @@ def sync_competitions(
         db.close()
 
 
-async def sync_competitions_generator(
-    year: int | None = None, month_from: int | None = None
-):
+async def sync_competitions_generator(year: int | None = None, month_from: int | None = None):
     """
     Async generator that wraps the sync logic to yield live updates for SSE.
     """
@@ -275,9 +265,7 @@ async def sync_competitions_generator(
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(
-        description="Sync competitions from CSPS API to database"
-    )
+    parser = argparse.ArgumentParser(description="Sync competitions from CSPS API to database")
 
     parser.add_argument(
         "--year",

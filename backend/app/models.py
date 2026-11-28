@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import (
     BigInteger,
@@ -7,12 +7,12 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Table,
     Text,
     UniqueConstraint,
-    Index,
     text,
 )
 from sqlalchemy.orm import relationship
@@ -53,9 +53,7 @@ class Group(Base):
     # Morning groups gather swimmers from multiple home groups for morning
     # trainings. Yarmill sync writes their plan per swimmer (userId set,
     # userGroupId null) instead of group-wide, and skips the GroupToUsers copy.
-    is_morning_group = Column(
-        Boolean, nullable=False, default=False, server_default=text("false")
-    )
+    is_morning_group = Column(Boolean, nullable=False, default=False, server_default=text("false"))
 
     swimmers = relationship("Swimmer", back_populates="group_rel")
 
@@ -117,9 +115,7 @@ class Result(Base):
     competition = relationship("Competition")
 
     __table_args__ = (
-        Index(
-            "idx_swimmer_pb_lookup", "swimmer_id", "discipline_id", "course_id", "time"
-        ),
+        Index("idx_swimmer_pb_lookup", "swimmer_id", "discipline_id", "course_id", "time"),
         Index("idx_result_competition_id", "competition_id"),
     )
 
@@ -160,9 +156,7 @@ class ClubRecord(Base):
     age_category_id = Column(Integer, ForeignKey("age_categories.id"), nullable=False)
 
     __table_args__ = (
-        UniqueConstraint(
-            "result_id", "age_category_id", name="uix_result_age_category"
-        ),
+        UniqueConstraint("result_id", "age_category_id", name="uix_result_age_category"),
     )
 
     result = relationship(
@@ -209,9 +203,7 @@ class Competition(Base):
     __tablename__ = "competitions"
 
     id = Column(Integer, primary_key=True, index=True)
-    csps_competition_id = Column(
-        Integer, unique=True, nullable=False
-    )  # competitionId from API
+    csps_competition_id = Column(Integer, unique=True, nullable=False)  # competitionId from API
     title = Column(String, nullable=False)
     description = Column(String, nullable=True)
     sport = Column(Integer, nullable=True)
@@ -240,9 +232,7 @@ class Competition(Base):
 Swimmer.personal_bests = relationship(
     "PersonalBest", back_populates="swimmer", cascade="all, delete-orphan"
 )
-Swimmer.results = relationship(
-    "Result", back_populates="swimmer", cascade="all, delete-orphan"
-)
+Swimmer.results = relationship("Result", back_populates="swimmer", cascade="all, delete-orphan")
 
 
 class Season(Base):
@@ -258,20 +248,12 @@ class SeasonGroupMember(Base):
     __tablename__ = "season_group_members"
 
     id = Column(Integer, primary_key=True, index=True)
-    season_id = Column(
-        Integer, ForeignKey("seasons.id", ondelete="CASCADE"), nullable=False
-    )
-    group_id = Column(
-        Integer, ForeignKey("groups.id", ondelete="CASCADE"), nullable=False
-    )
-    swimmer_id = Column(
-        Integer, ForeignKey("swimmers.id", ondelete="CASCADE"), nullable=False
-    )
+    season_id = Column(Integer, ForeignKey("seasons.id", ondelete="CASCADE"), nullable=False)
+    group_id = Column(Integer, ForeignKey("groups.id", ondelete="CASCADE"), nullable=False)
+    swimmer_id = Column(Integer, ForeignKey("swimmers.id", ondelete="CASCADE"), nullable=False)
 
     __table_args__ = (
-        UniqueConstraint(
-            "season_id", "group_id", "swimmer_id", name="uix_season_group_swimmer"
-        ),
+        UniqueConstraint("season_id", "group_id", "swimmer_id", name="uix_season_group_swimmer"),
         Index("idx_season_group_members_group_season", "group_id", "season_id"),
     )
 
@@ -280,20 +262,14 @@ class TrainingSchedule(Base):
     __tablename__ = "training_schedules"
 
     id = Column(Integer, primary_key=True, index=True)
-    season_id = Column(
-        Integer, ForeignKey("seasons.id", ondelete="CASCADE"), nullable=False
-    )
-    group_id = Column(
-        Integer, ForeignKey("groups.id", ondelete="CASCADE"), nullable=False
-    )
+    season_id = Column(Integer, ForeignKey("seasons.id", ondelete="CASCADE"), nullable=False)
+    group_id = Column(Integer, ForeignKey("groups.id", ondelete="CASCADE"), nullable=False)
     weekday = Column(Integer, nullable=False)
     start_time = Column(String(5), nullable=False)
     end_time = Column(String(5), nullable=False)
 
     __table_args__ = (
-        UniqueConstraint(
-            "season_id", "group_id", "weekday", name="uix_season_group_weekday"
-        ),
+        UniqueConstraint("season_id", "group_id", "weekday", name="uix_season_group_weekday"),
         Index("idx_training_schedules_season_group", "season_id", "group_id"),
     )
 
@@ -302,20 +278,12 @@ class CoachGroup(Base):
     __tablename__ = "coach_groups"
 
     id = Column(Integer, primary_key=True, index=True)
-    season_id = Column(
-        Integer, ForeignKey("seasons.id", ondelete="CASCADE"), nullable=False
-    )
-    group_id = Column(
-        Integer, ForeignKey("groups.id", ondelete="CASCADE"), nullable=False
-    )
-    user_id = Column(
-        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
-    )
+    season_id = Column(Integer, ForeignKey("seasons.id", ondelete="CASCADE"), nullable=False)
+    group_id = Column(Integer, ForeignKey("groups.id", ondelete="CASCADE"), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
 
     __table_args__ = (
-        UniqueConstraint(
-            "season_id", "group_id", "user_id", name="uix_season_group_user"
-        ),
+        UniqueConstraint("season_id", "group_id", "user_id", name="uix_season_group_user"),
     )
 
 
@@ -334,24 +302,18 @@ class Training(Base):
     saved_by = Column(Integer, ForeignKey("users.id"), nullable=False)
     saved_at = Column(DateTime(timezone=True), nullable=False)
 
-    __table_args__ = (
-        UniqueConstraint("group_id", "date", name="uix_training_group_date"),
-    )
+    __table_args__ = (UniqueConstraint("group_id", "date", name="uix_training_group_date"),)
 
 
 class Attendance(Base):
     __tablename__ = "attendances"
 
     id = Column(Integer, primary_key=True, index=True)
-    training_id = Column(
-        Integer, ForeignKey("trainings.id", ondelete="CASCADE"), nullable=False
-    )
+    training_id = Column(Integer, ForeignKey("trainings.id", ondelete="CASCADE"), nullable=False)
     swimmer_id = Column(Integer, ForeignKey("swimmers.id"), nullable=False)
     present = Column(Boolean, nullable=False)
 
-    __table_args__ = (
-        UniqueConstraint("training_id", "swimmer_id", name="uix_training_swimmer"),
-    )
+    __table_args__ = (UniqueConstraint("training_id", "swimmer_id", name="uix_training_swimmer"),)
 
 
 class User(Base):
@@ -361,10 +323,6 @@ class User(Base):
     username = Column(String, unique=True, nullable=False, index=True)
     email = Column(String, unique=True, nullable=True, index=True)
     hashed_password = Column(String, nullable=False)
-    role = Column(
-        String, nullable=False, default="coach", server_default=text("'coach'")
-    )
+    role = Column(String, nullable=False, default="coach", server_default=text("'coach'"))
     is_active = Column(Boolean, default=True, nullable=False)
-    created_at = Column(
-        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
-    )
+    created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)

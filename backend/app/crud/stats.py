@@ -1,5 +1,5 @@
 from datetime import date
-from enum import Enum
+from enum import StrEnum
 
 from sqlalchemy import and_, desc, extract, func, not_, or_, select
 from sqlalchemy.orm import Session
@@ -19,7 +19,7 @@ from app.models import (
 )
 
 
-class PeriodType(str, Enum):
+class PeriodType(StrEnum):
     YEAR = "year"
     SEASON = "season"
 
@@ -75,9 +75,7 @@ def get_meets_count(
     return (
         db.query(
             func.count(
-                func.distinct(
-                    func.concat(Result.competition_location, "-", date_week_format)
-                )
+                func.distinct(func.concat(Result.competition_location, "-", date_week_format))
             )
         )
         .filter(get_date_filter(period_value, period_type))
@@ -153,9 +151,7 @@ def _fetch_record_steps(db: Session) -> list:
 
     # Discipline/course combinations that have no club records (100 O on 50m)
     for code, length in EXCLUDED_DISCIPLINE_COURSES:
-        inner = inner.where(
-            not_(and_(Discipline.code == code, Course.length == length))
-        )
+        inner = inner.where(not_(and_(Discipline.code == code, Course.length == length)))
 
     steps = inner.subquery()
 
@@ -176,9 +172,7 @@ def _fetch_record_steps(db: Session) -> list:
     ).all()
 
 
-def _count_steps_in_period(
-    steps: list, period_value: int, period_type: PeriodType
-) -> int:
+def _count_steps_in_period(steps: list, period_value: int, period_type: PeriodType) -> int:
     """Count progression steps swum in the given year/season (pure Python)."""
     if period_type == PeriodType.YEAR:
         return sum(1 for s in steps if s.date.year == period_value)
@@ -393,12 +387,8 @@ def get_dashboard_stats(db: Session, period_type: PeriodType = PeriodType.YEAR) 
                 "previous": get_meets_count(db, previous_period, period_type),
             },
             "clubRecords": {
-                "current": _count_steps_in_period(
-                    record_steps, current_period, period_type
-                ),
-                "previous": _count_steps_in_period(
-                    record_steps, previous_period, period_type
-                ),
+                "current": _count_steps_in_period(record_steps, current_period, period_type),
+                "previous": _count_steps_in_period(record_steps, previous_period, period_type),
             },
             "personalBests": {
                 "current": get_personal_bests_count(db, current_period, period_type),

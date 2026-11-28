@@ -2,9 +2,9 @@ import argparse
 
 from sqlalchemy.orm import Session
 
+from app.constants import DNF_THRESHOLD
 from app.db import Base, SessionLocal, engine
 from app.models import PersonalBest, Result
-from app.constants import DNF_THRESHOLD
 
 
 def update_personal_bests(create_tables: bool = False):
@@ -22,9 +22,7 @@ def update_personal_bests(create_tables: bool = False):
         existing_pbs = db.query(PersonalBest).all()
 
         # Key: (swimmer_id, discipline_id, course_id)
-        pb_lookup = {
-            (pb.swimmer_id, pb.discipline_id, pb.course_id): pb for pb in existing_pbs
-        }
+        pb_lookup = {(pb.swimmer_id, pb.discipline_id, pb.course_id): pb for pb in existing_pbs}
 
         # 2. Get the absolute BEST result for every swimmer/discipline/course
         # This query drives the whole function using swimmer_id from the result itself
@@ -93,9 +91,7 @@ def update_personal_bests(create_tables: bool = False):
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(
-        description="Sync personal bests from results to database"
-    )
+    parser = argparse.ArgumentParser(description="Sync personal bests from results to database")
 
     parser.add_argument(
         "--create-tables",

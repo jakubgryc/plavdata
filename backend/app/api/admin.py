@@ -6,7 +6,7 @@ import asyncio
 import json
 import logging
 from datetime import date, datetime
-from typing import Annotated, Optional
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
@@ -16,15 +16,15 @@ from sqlalchemy import asc, desc, func
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_admin, get_current_user, get_password_hash
+from app.crud.update_club_records import update_club_records
+from app.crud.update_personal_bests import update_personal_bests
 from app.db import get_db
 from app.models import Group, Swimmer, Training, User
 from app.services.email import generate_password, send_email
+from scripts.db.calculate_improvements import calculate_improvements
+from scripts.db.link_results_to_competitions import link_results_to_competitions
 from scripts.db.sync_competitions import sync_competitions_generator
 from scripts.db.sync_results import sync_results_generator
-from scripts.db.link_results_to_competitions import link_results_to_competitions
-from scripts.db.calculate_improvements import calculate_improvements
-from app.crud.update_personal_bests import update_personal_bests
-from app.crud.update_club_records import update_club_records
 
 router = APIRouter(tags=["admin"], prefix="/admin")
 
@@ -34,26 +34,24 @@ class SwimmerAdminOut(BaseModel):
     name: str
     surname: str
     birth_year: int
-    group_id: Optional[int]
-    group_display_name: Optional[str]
+    group_id: int | None
+    group_display_name: str | None
     sex: str
-    membership_start: Optional[date]
-    membership_end: Optional[date]
+    membership_start: date | None
+    membership_end: date | None
     is_active: bool
     show_in_comparison: bool
     show_in_personal_bests: bool
     show_in_relay_builder: bool
-    yarmill_user_id: Optional[int]
+    yarmill_user_id: int | None
 
     class Config:
         from_attributes = True
 
     @classmethod
-    def from_swimmer(cls, swimmer: Swimmer, group_display_name: Optional[str] = None):
+    def from_swimmer(cls, swimmer: Swimmer, group_display_name: str | None = None):
         """Create SwimmerAdminOut with is_active calculated."""
-        is_active = (
-            swimmer.membership_end is None or swimmer.membership_end >= date.today()
-        )
+        is_active = swimmer.membership_end is None or swimmer.membership_end >= date.today()
         return cls(
             id=swimmer.id,
             name=swimmer.name,
@@ -81,12 +79,12 @@ class PaginatedSwimmersResponse(BaseModel):
 
 
 class UpdateSwimmerRequest(BaseModel):
-    group_id: Optional[int] = None
-    show_in_comparison: Optional[bool] = None
-    show_in_personal_bests: Optional[bool] = None
-    show_in_relay_builder: Optional[bool] = None
+    group_id: int | None = None
+    show_in_comparison: bool | None = None
+    show_in_personal_bests: bool | None = None
+    show_in_relay_builder: bool | None = None
     # Explicit null clears the mapping — handlers check model_fields_set, not the value.
-    yarmill_user_id: Optional[int] = None
+    yarmill_user_id: int | None = None
 
 
 class SwimmerUpdateItem(BaseModel):
@@ -109,8 +107,8 @@ class BulkUpdateSwimmersResponse(BaseModel):
 async def get_all_swimmers_admin(
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
-    search: Optional[str] = None,
-    group_filter: Optional[int] = Query(None, alias="group_id"),
+    search: str | None = None,
+    group_filter: int | None = Query(None, alias="group_id"),
     active_only: bool = Query(False),
     sort_by: str = Query("surname", regex="^(surname|name|birth_year)$"),
     sort_order: str = Query("asc", regex="^(asc|desc)$"),
@@ -138,9 +136,7 @@ async def get_all_swimmers_admin(
 
     if active_only:
         today = date.today()
-        query = query.filter(
-            (Swimmer.membership_end.is_(None)) | (Swimmer.membership_end >= today)
-        )
+        query = query.filter((Swimmer.membership_end.is_(None)) | (Swimmer.membership_end >= today))
 
     # Get total count before pagination
     total = query.count()
@@ -163,9 +159,7 @@ async def get_all_swimmers_admin(
 
         group_rel = getattr(swimmer, "group_rel", None)
         group_display_name = (
-            getattr(group_rel, "display_name_cs", None)
-            if group_rel is not None
-            else None
+            getattr(group_rel, "display_name_cs", None) if group_rel is not None else None
         )
 
         swimmers_out.append(SwimmerAdminOut.from_swimmer(swimmer, group_display_name))
@@ -246,9 +240,7 @@ async def bulk_update_swimmers(
 
     for item in bulk_request.updates:
         try:
-            updated_swimmer = _update_single_swimmer(
-                item.swimmer_id, item.updates, db, groups_dict
-            )
+            updated_swimmer = _update_single_swimmer(item.swimmer_id, item.updates, db, groups_dict)
             updated_swimmers.append(updated_swimmer)
             success_count += 1
         except ValueError as e:
@@ -338,9 +330,7 @@ async def sync_results_action(
 
     async def event_publisher():
         try:
-            async for update in sync_results_generator(
-                db, request.after_date, request.before_date
-            ):
+            async for update in sync_results_generator(db, request.after_date, request.before_date):
                 # SSE format requires "data: " prefix and two newlines at the end
                 yield f"data: {json.dumps(update)}\n\n"
         except Exception as e:
@@ -355,8 +345,8 @@ async def sync_results_action(
 
 
 class SyncCompetitionsRequest(BaseModel):
-    year: Optional[int] = None
-    month: Optional[int] = None  # 1-12, only valid together with year
+    year: int | None = None
+    month: int | None = None  # 1-12, only valid together with year
 
 
 @router.post("/sync/competitions")
@@ -370,19 +360,13 @@ async def sync_competitions_action(
     """
     if request.month is not None:
         if request.year is None:
-            raise HTTPException(
-                status_code=400, detail="Filtr měsíce vyžaduje zvolený rok."
-            )
+            raise HTTPException(status_code=400, detail="Filtr měsíce vyžaduje zvolený rok.")
         if not (1 <= request.month <= 12):
-            raise HTTPException(
-                status_code=400, detail="Měsíc musí být v rozsahu 1-12."
-            )
+            raise HTTPException(status_code=400, detail="Měsíc musí být v rozsahu 1-12.")
 
     async def event_publisher():
         try:
-            async for update in sync_competitions_generator(
-                request.year, request.month
-            ):
+            async for update in sync_competitions_generator(request.year, request.month):
                 yield f"data: {json.dumps(update)}\n\n"
         except Exception as e:
             error_data = {
@@ -398,9 +382,7 @@ async def sync_competitions_action(
 @router.post("/sync/link-results")
 async def api_link_results(_current_user: Annotated[User, Depends(get_current_admin)]):
     matched, unmatched = await asyncio.to_thread(link_results_to_competitions)
-    return {
-        "message": f"Spárováno: {matched} výsledků | Nespárováno: {unmatched} výsledků."
-    }
+    return {"message": f"Spárováno: {matched} výsledků | Nespárováno: {unmatched} výsledků."}
 
 
 @router.post("/sync/calculate-improvements")
@@ -435,7 +417,7 @@ logger = logging.getLogger(__name__)
 class AdminUserOut(BaseModel):
     id: int
     username: str
-    email: Optional[str]
+    email: str | None
     role: str
     is_active: bool
     created_at: datetime
@@ -447,7 +429,7 @@ class AdminUserOut(BaseModel):
 @router.get("/users", response_model=list[AdminUserOut])
 async def list_users(
     _current_user: Annotated[User, Depends(get_current_admin)],
-    pending: Optional[bool] = None,
+    pending: bool | None = None,
     db: Session = Depends(get_db),
 ):
     """
@@ -502,13 +484,9 @@ async def delete_user(
     if user.role == "admin":
         raise HTTPException(status_code=400, detail="Administrátora nelze smazat.")
 
-    has_saved_trainings = (
-        db.query(Training).filter(Training.saved_by == user_id).first()
-    )
+    has_saved_trainings = db.query(Training).filter(Training.saved_by == user_id).first()
     if has_saved_trainings:
-        raise HTTPException(
-            status_code=400, detail="Trenér má uložené tréninky a nelze ho smazat."
-        )
+        raise HTTPException(status_code=400, detail="Trenér má uložené tréninky a nelze ho smazat.")
 
     db.delete(user)
     db.commit()
@@ -530,9 +508,7 @@ async def reset_password(
         raise HTTPException(status_code=404, detail="Uživatel nenalezen.")
 
     if user.role == "admin":
-        raise HTTPException(
-            status_code=400, detail="Heslo administrátora nelze resetovat."
-        )
+        raise HTTPException(status_code=400, detail="Heslo administrátora nelze resetovat.")
 
     new_password = generate_password()
     user.hashed_password = get_password_hash(new_password)

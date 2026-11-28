@@ -1,11 +1,12 @@
-from datetime import date
 from collections import defaultdict
+from datetime import date
 
-from sqlalchemy import extract, func, select, case, Integer
+from sqlalchemy import Integer, case, extract, func, select
 from sqlalchemy.orm import Session
 
-from app.constants import DNF_THRESHOLD, EXCLUDED_COMPETITION_LOCATIONS
 from app.api.schemas import PersonalBestDetail
+from app.constants import DNF_THRESHOLD, EXCLUDED_COMPETITION_LOCATIONS
+from app.crud.common import build_result_entry, fetch_club_record_ids
 from app.models import (
     AgeCategory,
     ClubRecord,
@@ -16,7 +17,6 @@ from app.models import (
     Result,
     Swimmer,
 )
-from app.crud.common import build_result_entry, fetch_club_record_ids
 
 
 def get_swimmer_basic_info(db: Session, swimmer_id: int) -> dict | None:
@@ -212,9 +212,7 @@ def get_swimmer_competitions(db: Session, swimmer_id: int) -> list:
                 "results": [],
             }
 
-        competitions_dict[comp_id]["results"].append(
-            build_result_entry(row, club_record_ids)
-        )
+        competitions_dict[comp_id]["results"].append(build_result_entry(row, club_record_ids))
 
     result = list(competitions_dict.values())
 
@@ -303,9 +301,7 @@ def get_swimmer_quarterly_improvements(db: Session, swimmer_id: int) -> list:
             year_expr.label("year"),
             func.cast(quarter_expr, Integer).label("quarter"),
             func.count(Result.id).label("total_starts"),
-            func.sum(case((Result.improvement.is_(True), 1), else_=0)).label(
-                "improvements"
-            ),
+            func.sum(case((Result.improvement.is_(True), 1), else_=0)).label("improvements"),
         )
         .filter(Result.swimmer_id == swimmer_id)
         .filter(Result.split_time.is_(False))

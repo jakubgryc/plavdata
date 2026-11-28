@@ -2,7 +2,7 @@
 Coach-facing attendance API: context, day view/edit, week overview.
 """
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated
 from zoneinfo import ZoneInfo
 
@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.api.admin_attendance import SeasonOut, get_season_for_date
 from app.auth import get_current_user
 from app.db import get_db
 from app.models import (
@@ -23,7 +24,6 @@ from app.models import (
     TrainingSchedule,
     User,
 )
-from app.api.admin_attendance import SeasonOut, get_season_for_date
 
 router = APIRouter(tags=["attendance"], prefix="/attendance")
 
@@ -165,9 +165,7 @@ def _get_group_swimmers(db: Session, season_id: int, group_id: int) -> list[Swim
 def _build_training_out(db: Session, training: Training) -> TrainingOut:
     """Build TrainingOut from a Training ORM instance."""
     saved_by_user = db.query(User).filter(User.id == training.saved_by).first()
-    attendance_rows = (
-        db.query(Attendance).filter(Attendance.training_id == training.id).all()
-    )
+    attendance_rows = db.query(Attendance).filter(Attendance.training_id == training.id).all()
     return TrainingOut(
         total_meters=training.total_meters,
         drill_meters=training.drill_meters,
@@ -177,8 +175,7 @@ def _build_training_out(db: Session, training: Training) -> TrainingOut:
         saved_by_name=saved_by_user.username if saved_by_user else "",
         saved_at=training.saved_at,
         attendance=[
-            AttendanceEntry(swimmer_id=a.swimmer_id, present=a.present)
-            for a in attendance_rows
+            AttendanceEntry(swimmer_id=a.swimmer_id, present=a.present) for a in attendance_rows
         ],
     )
 
@@ -221,15 +218,9 @@ def _build_day_out(
     )
 
     swimmers = _get_group_swimmers(db, season.id, group_id)
-    swimmer_briefs = [
-        SwimmerBrief(id=s.id, name=s.name, surname=s.surname) for s in swimmers
-    ]
+    swimmer_briefs = [SwimmerBrief(id=s.id, name=s.name, surname=s.surname) for s in swimmers]
 
-    training = (
-        db.query(Training)
-        .filter(Training.group_id == group_id, Training.date == d)
-        .first()
-    )
+    training = db.query(Training).filter(Training.group_id == group_id, Training.date == d).first()
     training_out = _build_training_out(db, training) if training else None
 
     return DayOut(
@@ -286,12 +277,7 @@ async def get_context(
     if not group_ids:
         return ContextOut(season=SeasonOut.model_validate(season), groups=[])
 
-    groups = (
-        db.query(Group)
-        .filter(Group.id.in_(group_ids))
-        .order_by(Group.display_order)
-        .all()
-    )
+    groups = db.query(Group).filter(Group.id.in_(group_ids)).order_by(Group.display_order).all()
 
     context_groups: list[ContextGroup] = []
     for g in groups:
@@ -305,9 +291,7 @@ async def get_context(
             .all()
         )
         schedule = [
-            ScheduleSlot(
-                weekday=s.weekday, start_time=s.start_time, end_time=s.end_time
-            )
+            ScheduleSlot(weekday=s.weekday, start_time=s.start_time, end_time=s.end_time)
             for s in sched_rows
         ]
         context_groups.append(
@@ -360,9 +344,7 @@ async def save_day(
     _check_group_access(db, season.id, payload.group_id, current_user)
 
     # --- Validate duration_minutes ---
-    if payload.duration_minutes is not None and not (
-        1 <= payload.duration_minutes <= 600
-    ):
+    if payload.duration_minutes is not None and not (1 <= payload.duration_minutes <= 600):
         raise HTTPException(
             status_code=422,
             detail="Délka tréninku musí být mezi 1 a 600 minutami.",
@@ -443,7 +425,7 @@ async def save_day(
             description=payload.description,
             duration_minutes=payload.duration_minutes,
             saved_by=current_user.id,
-            saved_at=datetime.now(timezone.utc),
+            saved_at=datetime.now(UTC),
         )
         db.add(training)
     else:
@@ -453,7 +435,7 @@ async def save_day(
         training.description = payload.description
         training.duration_minutes = payload.duration_minutes
         training.saved_by = current_user.id
-        training.saved_at = datetime.now(timezone.utc)
+        training.saved_at = datetime.now(UTC)
 
     db.flush()  # ensure training.id is populated
 
@@ -530,14 +512,9 @@ async def get_import_sources(
         return []
 
     groups = (
-        db.query(Group)
-        .filter(Group.id.in_(training_group_ids))
-        .order_by(Group.display_order)
-        .all()
+        db.query(Group).filter(Group.id.in_(training_group_ids)).order_by(Group.display_order).all()
     )
-    return [
-        ImportSource(group_id=g.id, display_name_cs=g.display_name_cs) for g in groups
-    ]
+    return [ImportSource(group_id=g.id, display_name_cs=g.display_name_cs) for g in groups]
 
 
 @router.get("/week", response_model=WeekOut)
@@ -588,9 +565,7 @@ async def get_week(
     else:
         swimmers = []
 
-    swimmer_briefs = [
-        SwimmerBrief(id=s.id, name=s.name, surname=s.surname) for s in swimmers
-    ]
+    swimmer_briefs = [SwimmerBrief(id=s.id, name=s.name, surname=s.surname) for s in swimmers]
 
     # Build per-day data (Mon..Sun)
     days: list[WeekDayOut] = []
@@ -642,9 +617,7 @@ async def get_week(
 
         # Training check
         training = (
-            db.query(Training)
-            .filter(Training.group_id == group_id, Training.date == day)
-            .first()
+            db.query(Training).filter(Training.group_id == group_id, Training.date == day).first()
         )
         if training is not None:
             saved_by_user = db.query(User).filter(User.id == training.saved_by).first()

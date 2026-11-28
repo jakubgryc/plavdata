@@ -121,9 +121,7 @@ async def get_swimmer_profile(swimmer_id: int, db: Session = Depends(get_db)):
 
 @router.get("/search", response_model=list[SwimmerSearchResult])
 async def search_swimmers(
-    query: str = Query(
-        ..., min_length=1, description="Search query for swimmer name or surname"
-    ),
+    query: str = Query(..., min_length=1, description="Search query for swimmer name or surname"),
     db: Session = Depends(get_db),
 ):
     """

@@ -1,9 +1,9 @@
-from sqlalchemy.orm import Session
 from sqlalchemy import func
+from sqlalchemy.orm import Session
 
 from app.constants import EXCLUDED_COMPETITION_LOCATIONS
+from app.crud.common import build_result_entry, fetch_club_record_ids
 from app.models import Competition, Discipline, Result, Swimmer
-from app.crud.common import fetch_club_record_ids, build_result_entry
 
 
 def _fetch_competition_rows(db: Session, competition_id: int):
@@ -75,20 +75,16 @@ def get_competition_detail(db: Session, competition_id: int) -> dict | None:
         return None
 
     club_record_ids = fetch_club_record_ids(db, [row.result_id for row in rows])
-    swimmers, total_starts, total_personal_bests, club_records_count = (
-        _build_swimmers_data(rows, club_record_ids)
+    swimmers, total_starts, total_personal_bests, club_records_count = _build_swimmers_data(
+        rows, club_record_ids
     )
 
     return {
         "competition": {
             "id": competition.id,
             "title": competition.title,
-            "startDate": competition.start_date.isoformat()
-            if competition.start_date
-            else None,
-            "endDate": competition.end_date.isoformat()
-            if competition.end_date
-            else None,
+            "startDate": competition.start_date.isoformat() if competition.start_date else None,
+            "endDate": competition.end_date.isoformat() if competition.end_date else None,
             "location": competition.location,
             "poolLength": competition.pool_length,
             "cspsCompetitionId": competition.csps_competition_id,

@@ -5,9 +5,9 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
-from app.db import SessionLocal, engine, Base
-from app.constants import STROKE_TITLES, STROKE_CODES, DISTANCES
-from app.models import Swimmer, Discipline, Course, ApiSync, AgeCategory
+from app.constants import DISTANCES, STROKE_CODES, STROKE_TITLES
+from app.db import Base, SessionLocal, engine
+from app.models import AgeCategory, ApiSync, Course, Discipline, Swimmer
 from scripts.config import DATA_DIR
 
 SWIMMERS_FILE = DATA_DIR / "swimmers.json"

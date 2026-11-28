@@ -13,9 +13,7 @@ def calculate_improvements():
     try:
         results = (
             db.query(Result)
-            .order_by(
-                Result.swimmer_id, Result.discipline_id, Result.course_id, Result.date
-            )
+            .order_by(Result.swimmer_id, Result.discipline_id, Result.course_id, Result.date)
             .all()
         )
 

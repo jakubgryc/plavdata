@@ -3,7 +3,9 @@ import requests
 from scripts.config import HEADERS
 from scripts.utils import SwimmerData
 
-CSPS_USER_URL = "https://vysledky.czechswimming.cz/cz.zma.csps.portal.rest/api/public/user-profiles/"
+CSPS_USER_URL = (
+    "https://vysledky.czechswimming.cz/cz.zma.csps.portal.rest/api/public/user-profiles/"
+)
 REFERER_URL = "https://vysledky.czechswimming.cz/lide/{}"
 TARGET_CLUB = "PKBoh"
 
@@ -23,9 +25,7 @@ def get_swimmer_profile(csps_id: int) -> dict | None:
     headers["Referer"] = REFERER_URL.format(csps_id)
     response = requests.get(CSPS_USER_URL + str(csps_id), headers=headers)
     if response.status_code != 200:
-        print(
-            f"Failed to fetch swimmer profile for CSPS ID {csps_id}: {response.status_code}"
-        )
+        print(f"Failed to fetch swimmer profile for CSPS ID {csps_id}: {response.status_code}")
         return None
     return response.json()
 

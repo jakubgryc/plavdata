@@ -6,17 +6,17 @@ Create Date: 2026-10-19 10:00:00.000000
 
 """
 
-from typing import Sequence, Union
+from collections.abc import Sequence
 
-from alembic import op
 import sqlalchemy as sa
 
+from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "e3f4a5b6c7d8"
-down_revision: Union[str, Sequence[str], None] = "ca4a224372ca"
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | Sequence[str] | None = "ca4a224372ca"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
@@ -43,9 +43,7 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["group_id"], ["groups.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["swimmer_id"], ["swimmers.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
-        sa.UniqueConstraint(
-            "season_id", "group_id", "swimmer_id", name="uix_season_group_swimmer"
-        ),
+        sa.UniqueConstraint("season_id", "group_id", "swimmer_id", name="uix_season_group_swimmer"),
     )
     op.create_index(
         op.f("ix_season_group_members_id"),
@@ -72,13 +70,9 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["season_id"], ["seasons.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["group_id"], ["groups.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
-        sa.UniqueConstraint(
-            "season_id", "group_id", "weekday", name="uix_season_group_weekday"
-        ),
+        sa.UniqueConstraint("season_id", "group_id", "weekday", name="uix_season_group_weekday"),
     )
-    op.create_index(
-        op.f("ix_training_schedules_id"), "training_schedules", ["id"], unique=False
-    )
+    op.create_index(op.f("ix_training_schedules_id"), "training_schedules", ["id"], unique=False)
     op.create_index(
         "idx_training_schedules_season_group",
         "training_schedules",
@@ -97,9 +91,7 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["group_id"], ["groups.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
-        sa.UniqueConstraint(
-            "season_id", "group_id", "user_id", name="uix_season_group_user"
-        ),
+        sa.UniqueConstraint("season_id", "group_id", "user_id", name="uix_season_group_user"),
     )
     op.create_index(op.f("ix_coach_groups_id"), "coach_groups", ["id"], unique=False)
 
@@ -177,16 +169,12 @@ def downgrade() -> None:
     op.drop_table("coach_groups")
 
     # --- training_schedules ---
-    op.drop_index(
-        "idx_training_schedules_season_group", table_name="training_schedules"
-    )
+    op.drop_index("idx_training_schedules_season_group", table_name="training_schedules")
     op.drop_index(op.f("ix_training_schedules_id"), table_name="training_schedules")
     op.drop_table("training_schedules")
 
     # --- season_group_members ---
-    op.drop_index(
-        "idx_season_group_members_group_season", table_name="season_group_members"
-    )
+    op.drop_index("idx_season_group_members_group_season", table_name="season_group_members")
     op.drop_index(op.f("ix_season_group_members_id"), table_name="season_group_members")
     op.drop_table("season_group_members")
 

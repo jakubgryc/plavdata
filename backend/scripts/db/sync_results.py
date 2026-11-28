@@ -1,18 +1,18 @@
 import argparse
+import asyncio
 from collections import defaultdict
 from datetime import date, datetime
 from typing import Literal
 
-import asyncio
 import requests
 from sqlalchemy.orm import Session
 
 from app.constants import DEFAULT_AFTER_DATE, GENDERS
-from app.links import RESULTS_API_URL
 from app.db import Base, SessionLocal, engine
+from app.links import RESULTS_API_URL
 from app.models import Course, Discipline, Result, Swimmer
 from scripts.config import HEADERS
-from scripts.parse.utils import parse_swimmer_data, get_swimmer_profile
+from scripts.parse.utils import get_swimmer_profile, parse_swimmer_data
 from scripts.utils import wait_random
 
 
@@ -47,14 +47,10 @@ def save_fetched_results(
                 birth_year=swimmer_data.birth_year,
                 group_id=None,
                 sex=swimmer_data.sex,
-                membership_start=datetime.fromisoformat(
-                    swimmer_data.membership_start
-                ).date()
+                membership_start=datetime.fromisoformat(swimmer_data.membership_start).date()
                 if swimmer_data.membership_start
                 else None,
-                membership_end=datetime.fromisoformat(
-                    swimmer_data.membership_end
-                ).date()
+                membership_end=datetime.fromisoformat(swimmer_data.membership_end).date()
                 if swimmer_data.membership_end
                 else None,
                 show_in_comparison=False,
@@ -67,9 +63,7 @@ def save_fetched_results(
             swimmer = new_swimmer
 
         result_date = datetime.fromisoformat(entry.get("date")).date()
-        age_at_result = (
-            result_date.year - swimmer.birth_year if swimmer.birth_year else None
-        )
+        age_at_result = result_date.year - swimmer.birth_year if swimmer.birth_year else None
         exists = (
             db.query(Result)
             .filter_by(
@@ -214,9 +208,7 @@ def sync_results(
 
 
 # asyncio fetching
-def fetch_and_save_page_sync(
-    db: Session, url: str, disciplines, courses
-) -> tuple[int, int]:
+def fetch_and_save_page_sync(db: Session, url: str, disciplines, courses) -> tuple[int, int]:
     """Synchronous helper to fetch and save one page without blocking the event loop."""
     response = requests.get(url, headers=HEADERS, timeout=10)
     response.raise_for_status()

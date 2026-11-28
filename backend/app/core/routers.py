@@ -1,16 +1,17 @@
 from fastapi import FastAPI
+
 from app.api import (
-    dashboard_stats,
-    competitions,
-    personal_bests,
-    swimmers,
-    utils,
-    auth,
     admin,
     admin_attendance,
     attendance,
+    auth,
+    competitions,
+    dashboard_stats,
     groups,
+    personal_bests,
     results,
+    swimmers,
+    utils,
     yarmill,
 )
 

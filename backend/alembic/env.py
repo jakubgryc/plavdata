@@ -2,10 +2,10 @@ import os
 from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config, pool
-from alembic import context
 
-from app.db import Base
 import app.models  # noqa: F401 — registers all model classes on Base.metadata
+from alembic import context
+from app.db import Base
 
 config = context.config
 

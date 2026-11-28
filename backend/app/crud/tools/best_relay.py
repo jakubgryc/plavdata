@@ -3,7 +3,6 @@ import itertools
 import math
 import random
 from dataclasses import asdict, dataclass
-from typing import Optional
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -19,7 +18,7 @@ class SwimmerInfo:
     name: str
     surname: str
     time: int
-    stroke: Optional[str] = None  # For relay assignments (Z, P, M, VZ)
+    stroke: str | None = None  # For relay assignments (Z, P, M, VZ)
 
 
 @dataclass
@@ -69,9 +68,7 @@ class EqualRelaysResult:
         }
 
 
-def calculate_best_freestyle_relay(
-    swimmer_ids: list[int], db: Session
-) -> list[RelayResult]:
+def calculate_best_freestyle_relay(swimmer_ids: list[int], db: Session) -> list[RelayResult]:
     # This function was implemented with the help of Copilot
     # 1. FETCH ALL DATA ONCE
     # Get all relevant 50K freestyle PBs for these swimmers in one query
@@ -141,9 +138,7 @@ def calculate_best_freestyle_relay(
     return final_results[::-1]
 
 
-def calculate_best_medley_relay(
-    swimmer_ids: list[int], db: Session
-) -> list[RelayResult]:
+def calculate_best_medley_relay(swimmer_ids: list[int], db: Session) -> list[RelayResult]:
     # This function was implemented with the help of Copilot
     # Mapping strokes to their discipline codes
     # Order: Back (Z), Breast (P), Fly (M), Free (K)
@@ -277,9 +272,7 @@ def calculate_equal_relays(
     )
 
     if not pbs:
-        raise HTTPException(
-            status_code=400, detail="No swimmers have 50K freestyle PBs"
-        )
+        raise HTTPException(status_code=400, detail="No swimmers have 50K freestyle PBs")
 
     # 2. BUILD SWIMMER DATA STRUCTURE
     swimmers_data: list[SwimmerInfo] = []
@@ -302,7 +295,7 @@ def calculate_equal_relays(
 
     # 3. MONTE CARLO OPTIMIZATION
     # Strategy: Split swimmers into distinct teams first, then add clones within teams if needed
-    best_assignment: Optional[list[dict]] = None
+    best_assignment: list[dict] | None = None
     best_delta = float("inf")
     iterations = 10000
 

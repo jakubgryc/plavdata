@@ -1,8 +1,8 @@
-from sqlalchemy import func, cast, desc, Integer, case
+from sqlalchemy import Integer, case, cast, desc, func
 from sqlalchemy.orm import Session
 
-from app.models import Swimmer, Discipline, Course, Result, ClubRecord, AgeCategory
 from app.constants import DNF_THRESHOLD, EXCLUDED_COMPETITION_LOCATIONS
+from app.models import AgeCategory, ClubRecord, Course, Discipline, Result, Swimmer
 
 
 def get_record_progression(
@@ -25,9 +25,7 @@ def get_record_progression(
     date, results are ordered by id (insertion order) — ČSPS provides no
     finer chronological signal.
     """
-    category = (
-        db.query(AgeCategory).filter(AgeCategory.code == age_category_code).first()
-    )
+    category = db.query(AgeCategory).filter(AgeCategory.code == age_category_code).first()
     if category is None:
         return None
 
@@ -78,12 +76,8 @@ def get_record_holders(db: Session):
     several times — consistent with how records are counted elsewhere.
     """
     record_count = func.count(ClubRecord.id).label("record_count")
-    record_count_25 = (
-        func.count(ClubRecord.id).filter(Course.length == 25).label("record_count_25")
-    )
-    record_count_50 = (
-        func.count(ClubRecord.id).filter(Course.length == 50).label("record_count_50")
-    )
+    record_count_25 = func.count(ClubRecord.id).filter(Course.length == 25).label("record_count_25")
+    record_count_50 = func.count(ClubRecord.id).filter(Course.length == 50).label("record_count_50")
 
     return (
         db.query(
@@ -110,9 +104,7 @@ def get_club_records(db: Session, course_length: int):
     Get all club records for a given course length.
     Returns club records grouped by discipline and age category.
     """
-    age_at_result = (
-        cast(func.extract("year", Result.date), Integer) - Swimmer.birth_year
-    )
+    age_at_result = cast(func.extract("year", Result.date), Integer) - Swimmer.birth_year
 
     # Replace "K" with "VZ" in discipline code
     discipline_code = case(

@@ -41,9 +41,7 @@ def link_results_to_competitions():
             return 0, 0
 
         # Load all eligible competitions once into memory
-        competitions = (
-            db.query(Competition).filter(Competition.masters.is_(False)).all()
-        )
+        competitions = db.query(Competition).filter(Competition.masters.is_(False)).all()
 
         matched_count = 0
         unmatched_count = 0

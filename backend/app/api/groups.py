@@ -2,7 +2,7 @@
 Admin API endpoints for managing groups.
 """
 
-from typing import Annotated, List, Optional
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -30,7 +30,7 @@ class GroupOut(BaseModel):
     display_name_cs: str
     display_order: int
     swimmer_count: int
-    yarmill_group_id: Optional[int]
+    yarmill_group_id: int | None
     is_morning_group: bool
 
     class Config:
@@ -44,7 +44,7 @@ class GroupDetail(BaseModel):
     display_order: int
     swimmer_count: int
     active_swimmer_count: int
-    yarmill_group_id: Optional[int]
+    yarmill_group_id: int | None
     is_morning_group: bool
 
     class Config:
@@ -57,16 +57,16 @@ class CreateGroupRequest(BaseModel):
 
 
 class UpdateGroupRequest(BaseModel):
-    name: Optional[str] = None
-    display_name_cs: Optional[str] = None
+    name: str | None = None
+    display_name_cs: str | None = None
     # Explicit null clears the mapping — the handler checks model_fields_set.
-    yarmill_group_id: Optional[int] = None
-    is_morning_group: Optional[bool] = None
+    yarmill_group_id: int | None = None
+    is_morning_group: bool | None = None
 
 
 class ReorderGroupsRequest(BaseModel):
     # Group ids in the desired display order (first = position 0)
-    ordered_ids: List[int]
+    ordered_ids: list[int]
 
 
 class SwimmerInGroup(BaseModel):
@@ -75,7 +75,7 @@ class SwimmerInGroup(BaseModel):
     surname: str
     birth_year: int
     sex: str
-    membership_end: Optional[str] = None
+    membership_end: str | None = None
 
     class Config:
         from_attributes = True
@@ -126,9 +126,7 @@ async def reorder_groups(
     ordered_ids = reorder_data.ordered_ids
 
     if len(set(ordered_ids)) != len(ordered_ids):
-        raise HTTPException(
-            status_code=400, detail="Duplicate group ids in ordered_ids"
-        )
+        raise HTTPException(status_code=400, detail="Duplicate group ids in ordered_ids")
 
     groups = db.query(Group).all()
     groups_by_id = {group.id: group for group in groups}
@@ -216,9 +214,7 @@ async def get_group_swimmers(
             surname=swimmer.surname,
             birth_year=swimmer.birth_year,
             sex=swimmer.sex,
-            membership_end=swimmer.membership_end.isoformat()
-            if swimmer.membership_end
-            else None,
+            membership_end=swimmer.membership_end.isoformat() if swimmer.membership_end else None,
         )
         for swimmer in swimmers
     ]
@@ -237,9 +233,7 @@ async def create_group(
     # Check if group with this name already exists
     existing_group = db.query(Group).filter(Group.name == create_data.name).first()
     if existing_group:
-        raise HTTPException(
-            status_code=400, detail="Group with this name already exists"
-        )
+        raise HTTPException(status_code=400, detail="Group with this name already exists")
 
     # Place the new group at the end of the current ordering
     max_order = db.query(func.max(Group.display_order)).scalar()
@@ -285,9 +279,7 @@ async def update_group(
     if update_data.name and update_data.name != group.name:
         existing_group = db.query(Group).filter(Group.name == update_data.name).first()
         if existing_group:
-            raise HTTPException(
-                status_code=400, detail="Group with this name already exists"
-            )
+            raise HTTPException(status_code=400, detail="Group with this name already exists")
         group.name = update_data.name
 
     if update_data.display_name_cs:
@@ -349,13 +341,9 @@ async def delete_group(
 
     # Check if group has attendance configuration (seasons, schedules, coaches)
     has_season_member = (
-        db.query(SeasonGroupMember)
-        .filter(SeasonGroupMember.group_id == group_id)
-        .first()
+        db.query(SeasonGroupMember).filter(SeasonGroupMember.group_id == group_id).first()
     )
-    has_schedule = (
-        db.query(TrainingSchedule).filter(TrainingSchedule.group_id == group_id).first()
-    )
+    has_schedule = db.query(TrainingSchedule).filter(TrainingSchedule.group_id == group_id).first()
     has_coach = db.query(CoachGroup).filter(CoachGroup.group_id == group_id).first()
 
     if has_season_member or has_schedule or has_coach:

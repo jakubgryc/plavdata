@@ -6,7 +6,7 @@ import logging
 import os
 import re
 from datetime import timedelta
-from typing import Annotated, Optional
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
@@ -48,7 +48,7 @@ class LoginResponse(BaseModel):
 class UserResponse(BaseModel):
     id: int
     username: str
-    email: Optional[str] = None
+    email: str | None = None
     role: str
     is_active: bool
 
@@ -72,9 +72,7 @@ class ForgotPasswordRequest(BaseModel):
 
 @router.post("/auth/login", response_model=LoginResponse)
 @limiter.limit("10/minute")
-async def login(
-    login_data: LoginRequest, request: Request, db: Session = Depends(get_db)
-):
+async def login(login_data: LoginRequest, request: Request, db: Session = Depends(get_db)):
     """
     Authenticate user and return JWT token.
     """
@@ -93,9 +91,7 @@ async def login(
             )
             .first()
         )
-        if pending_user and verify_password(
-            login_data.password, pending_user.hashed_password
-        ):
+        if pending_user and verify_password(login_data.password, pending_user.hashed_password):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Účet čeká na schválení administrátorem.",
@@ -129,9 +125,7 @@ async def get_me(current_user: Annotated[User, Depends(get_current_user)]):
 
 @router.post("/auth/register", status_code=status.HTTP_201_CREATED)
 @limiter.limit("5/hour")
-async def register(
-    data: RegisterRequest, request: Request, db: Session = Depends(get_db)
-):
+async def register(data: RegisterRequest, request: Request, db: Session = Depends(get_db)):
     """
     Register a new user account. Sends password via email if successful.
     """
@@ -152,9 +146,7 @@ async def register(
 
     # Check if username is taken (case-insensitive exact match; avoid ilike wildcards)
     existing_username = (
-        db.query(User)
-        .filter(func.lower(User.username) == data.username.lower())
-        .first()
+        db.query(User).filter(func.lower(User.username) == data.username.lower()).first()
     )
     if existing_username:
         raise HTTPException(
@@ -163,9 +155,7 @@ async def register(
         )
 
     # Check if email already exists (case-insensitive) - anti-enumeration
-    existing_email = (
-        db.query(User).filter(func.lower(User.email) == data.email.lower()).first()
-    )
+    existing_email = db.query(User).filter(func.lower(User.email) == data.email.lower()).first()
     if existing_email:
         return {"message": "Pokud je adresa volná, poslali jsme ti heslo na e-mail."}
 
@@ -217,9 +207,7 @@ async def register(
                     send_email, addr, "plavdata: nová registrace trenéra", notify_body
                 )
             except Exception:
-                logger.exception(
-                    "Failed to send admin registration notification to %s", addr
-                )
+                logger.exception("Failed to send admin registration notification to %s", addr)
 
     return {"message": "Pokud je adresa volná, poslali jsme ti heslo na e-mail."}
 
@@ -263,9 +251,7 @@ async def forgot_password(
     Reset password by email. Always returns the same generic response
     to prevent email enumeration.
     """
-    generic_message = {
-        "message": "Pokud je e-mail registrován, poslali jsme ti nové heslo."
-    }
+    generic_message = {"message": "Pokud je e-mail registrován, poslali jsme ti nové heslo."}
 
     # Look up user by email (case-insensitive)
     user = db.query(User).filter(func.lower(User.email) == data.email.lower()).first()

@@ -164,9 +164,7 @@ def _morning_plan_cells(
     return cells
 
 
-def _home_group_trains_that_day(
-    db: Session, home_group_id: int | None, day: date
-) -> bool:
+def _home_group_trains_that_day(db: Session, home_group_id: int | None, day: date) -> bool:
     if home_group_id is None:
         return False
     return (
@@ -180,8 +178,7 @@ def _home_group_trains_that_day(
 def _morning_listed_swimmer_ids(db: Session, day: date) -> set[int]:
     """Swimmer ids on ANY morning group's participant list for the given day."""
     morning_group_ids = [
-        gid
-        for (gid,) in db.query(Group.id).filter(Group.is_morning_group.is_(True)).all()
+        gid for (gid,) in db.query(Group.id).filter(Group.is_morning_group.is_(True)).all()
     ]
     if not morning_group_ids:
         return set()
@@ -291,14 +288,10 @@ def _sync_regular_plan(
             ),
         ) from exc
 
-    details = (
-        f"Plán zapsán pro {synced_days} dní a zkopírován na {len(target_ids)} plavců."
-    )
+    details = f"Plán zapsán pro {synced_days} dní a zkopírován na {len(target_ids)} plavců."
     if skipped:
         details += f" Přeskočeno {skipped} plavců bez Yarmill ID."
-    return SyncPlanResponse(
-        synced_days=synced_days, skipped_swimmers=skipped, details=details
-    )
+    return SyncPlanResponse(synced_days=synced_days, skipped_swimmers=skipped, details=details)
 
 
 def _sync_morning_plan(
@@ -317,18 +310,12 @@ def _sync_morning_plan(
         if not rows:
             continue
         duration = _effective_duration_minutes(db, training)
-        swimmers = (
-            db.query(Swimmer).filter(Swimmer.id.in_([r.swimmer_id for r in rows])).all()
-        )
+        swimmers = db.query(Swimmer).filter(Swimmer.id.in_([r.swimmer_id for r in rows])).all()
         for swimmer in swimmers:
             if swimmer.yarmill_user_id is None:
                 skipped += 1
                 continue
-            jz_value = (
-                2
-                if _home_group_trains_that_day(db, swimmer.group_id, training.date)
-                else 1
-            )
+            jz_value = 2 if _home_group_trains_that_day(db, swimmer.group_id, training.date) else 1
             try:
                 for item, value in _morning_plan_cells(training, jz_value, duration):
                     client.save_training_day_activity(
@@ -359,9 +346,7 @@ def _sync_morning_plan(
     )
     if skipped:
         details += f" Přeskočeno {skipped} plavců bez Yarmill ID."
-    return SyncPlanResponse(
-        synced_days=synced_days, skipped_swimmers=skipped, details=details
-    )
+    return SyncPlanResponse(synced_days=synced_days, skipped_swimmers=skipped, details=details)
 
 
 @router.post("/sync-plan", response_model=SyncPlanResponse)
@@ -403,10 +388,7 @@ def sync_plan(
     if not trainings:
         raise HTTPException(
             status_code=400,
-            detail=(
-                "V tomto týdnu skupina nemá žádné uložené tréninky — "
-                "nejprve vyplň docházku."
-            ),
+            detail=("V tomto týdnu skupina nemá žádné uložené tréninky — nejprve vyplň docházku."),
         )
 
     if group.is_morning_group:
@@ -429,9 +411,7 @@ def _sync_regular_attendance(
     owned by the morning sync (1/3), so this stays order-independent.
     """
     training = (
-        db.query(Training)
-        .filter(Training.group_id == group.id, Training.date == day)
-        .first()
+        db.query(Training).filter(Training.group_id == group.id, Training.date == day).first()
     )
     if training is None:
         raise HTTPException(
@@ -441,15 +421,11 @@ def _sync_regular_attendance(
 
     rows = db.query(Attendance).filter(Attendance.training_id == training.id).all()
     if not rows:
-        raise HTTPException(
-            status_code=400, detail="Trénink nemá uloženou žádnou docházku."
-        )
+        raise HTTPException(status_code=400, detail="Trénink nemá uloženou žádnou docházku.")
 
     swimmers_by_id = {
         s.id: s
-        for s in db.query(Swimmer)
-        .filter(Swimmer.id.in_([r.swimmer_id for r in rows]))
-        .all()
+        for s in db.query(Swimmer).filter(Swimmer.id.in_([r.swimmer_id for r in rows])).all()
     }
 
     morning_listed = _morning_listed_swimmer_ids(db, day)
@@ -462,11 +438,7 @@ def _sync_regular_attendance(
         if swimmer is None or swimmer.yarmill_user_id is None:
             skipped += 1
             continue
-        value = (
-            YarmillAttendanceValue.ATTEND
-            if row.present
-            else YarmillAttendanceValue.EXCUSED
-        )
+        value = YarmillAttendanceValue.ATTEND if row.present else YarmillAttendanceValue.EXCUSED
         try:
             client.save_user_attendance(
                 swimmer.yarmill_user_id,
@@ -512,8 +484,7 @@ def _sync_morning_attendance(
     Idempotent regardless of which morning group triggered it.
     """
     morning_group_ids = [
-        gid
-        for (gid,) in db.query(Group.id).filter(Group.is_morning_group.is_(True)).all()
+        gid for (gid,) in db.query(Group.id).filter(Group.is_morning_group.is_(True)).all()
     ]
     trainings = (
         db.query(Training)
@@ -536,9 +507,7 @@ def _sync_morning_attendance(
     for training in trainings:
         rows = db.query(Attendance).filter(Attendance.training_id == training.id).all()
         for row in rows:
-            present_map[row.swimmer_id] = present_map.get(row.swimmer_id, False) or (
-                row.present
-            )
+            present_map[row.swimmer_id] = present_map.get(row.swimmer_id, False) or (row.present)
 
     season_swimmers = (
         db.query(Swimmer)
@@ -580,9 +549,7 @@ def _sync_morning_attendance(
             ) from exc
         synced += 1
 
-    details = (
-        f"Ranní docházka zapsána pro {synced} plavců (celý klub, {day.isoformat()})."
-    )
+    details = f"Ranní docházka zapsána pro {synced} plavců (celý klub, {day.isoformat()})."
     if skipped:
         details += f" Přeskočeno {skipped} plavců bez Yarmill ID."
     return SyncAttendanceResponse(synced=synced, skipped=skipped, details=details)
@@ -636,9 +603,7 @@ def copy_attendance_to_reality(
 
     week_end = payload.week_start + timedelta(days=6)
     try:
-        client.copy_attendance_to_reality(
-            group.yarmill_group_id, payload.week_start, week_end
-        )
+        client.copy_attendance_to_reality(group.yarmill_group_id, payload.week_start, week_end)
     except YarmillError as exc:
         raise HTTPException(
             status_code=400,

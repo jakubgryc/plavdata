@@ -1,7 +1,6 @@
 import os
 from enum import IntEnum, StrEnum
 
-
 TARGET_CLUB = os.getenv("TARGET_CLUB")
 STROKE_TITLES = ["Volný způsob", "Znak", "Prsa", "Motýlek", "Polohový závod"]
 STROKE_CODES = ["K", "Z", "P", "M", "O"]

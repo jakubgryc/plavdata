@@ -1,5 +1,3 @@
-from typing import List
-
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from pydantic.alias_generators import to_camel
@@ -21,7 +19,7 @@ router = APIRouter(
 
 
 class BestRelayRequest(BaseModel):
-    swimmer_ids: List[int]
+    swimmer_ids: list[int]
     relay_type: str = "freestyle"
 
     class Config:
@@ -30,7 +28,7 @@ class BestRelayRequest(BaseModel):
 
 
 class EqualRelaysRequest(BaseModel):
-    swimmer_ids: List[int]
+    swimmer_ids: list[int]
     num_relays: int = 2
 
     class Config:

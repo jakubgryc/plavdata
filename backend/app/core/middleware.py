@@ -1,4 +1,5 @@
 import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -11,9 +12,7 @@ def register_middleware(app: FastAPI):
     else:
         cors_origins = os.getenv("CORS_ORIGINS", "")
         allowed_origins = (
-            [o.strip() for o in cors_origins.split(",") if o.strip()]
-            if cors_origins
-            else []
+            [o.strip() for o in cors_origins.split(",") if o.strip()] if cors_origins else []
         )
 
     app.add_middleware(

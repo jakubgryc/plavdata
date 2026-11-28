@@ -60,10 +60,7 @@ def sync_competition_tags(create_tables: bool = False):
             # Check if tag already exists
             tag = (
                 db.query(CompetitionTag)
-                .filter(
-                    CompetitionTag.csps_competition_tag_id
-                    == tag_data["competitionTagId"]
-                )
+                .filter(CompetitionTag.csps_competition_tag_id == tag_data["competitionTagId"])
                 .first()
             )
 
@@ -101,9 +98,7 @@ def sync_competition_tags(create_tables: bool = False):
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(
-        description="Sync competition tags from CSPS API to database"
-    )
+    parser = argparse.ArgumentParser(description="Sync competition tags from CSPS API to database")
 
     parser.add_argument(
         "--create-tables",

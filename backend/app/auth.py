@@ -3,14 +3,14 @@ Authentication utilities for JWT token handling and password hashing.
 """
 
 import os
-from datetime import datetime, timedelta, UTC
-from typing import Annotated, Optional
+from datetime import UTC, datetime, timedelta
+from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from jose import JWTError, jwt
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
@@ -49,7 +49,7 @@ def get_password_hash(password: str) -> str:
     return ph.hash(password)
 
 
-def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
+def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
     """Create a JWT access token."""
     to_encode = data.copy()
     if expires_delta:
@@ -61,13 +61,9 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     return encoded_jwt
 
 
-def authenticate_user(db: Session, identifier: str, password: str) -> Optional[User]:
+def authenticate_user(db: Session, identifier: str, password: str) -> User | None:
     """Authenticate a user by username or email and password."""
-    user = (
-        db.query(User)
-        .filter(or_(User.username == identifier, User.email == identifier))
-        .first()
-    )
+    user = db.query(User).filter(or_(User.username == identifier, User.email == identifier)).first()
     if not user:
         return None
     if not verify_password(password, user.hashed_password):
@@ -97,7 +93,7 @@ def get_current_user(
         username: str = payload.get("sub")
         if username is None:
             raise credentials_exception
-    except JWTError:
+    except jwt.InvalidTokenError:
         raise credentials_exception
 
     user = db.query(User).filter(User.username == username).first()

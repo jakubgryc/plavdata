@@ -70,9 +70,7 @@ def _validate_season_dates(payload: SeasonIn) -> None:
         )
 
 
-def _check_duplicate_name(
-    db: Session, name: str, exclude_id: int | None = None
-) -> None:
+def _check_duplicate_name(db: Session, name: str, exclude_id: int | None = None) -> None:
     """Raise 409 if a season with the exact name already exists."""
     query = db.query(Season).filter(Season.name == name)
     if exclude_id is not None:
@@ -221,9 +219,7 @@ async def copy_season_config(
         .all()
     )
     source_members = (
-        db.query(SeasonGroupMember)
-        .filter(SeasonGroupMember.season_id == source_id)
-        .all()
+        db.query(SeasonGroupMember).filter(SeasonGroupMember.season_id == source_id).all()
     )
     for src in source_members:
         key = (src.group_id, src.swimmer_id)
@@ -264,9 +260,7 @@ async def copy_season_config(
         .filter(CoachGroup.season_id == season_id)
         .all()
     )
-    source_coaches = (
-        db.query(CoachGroup).filter(CoachGroup.season_id == source_id).all()
-    )
+    source_coaches = db.query(CoachGroup).filter(CoachGroup.season_id == source_id).all()
     for src in source_coaches:
         key = (src.group_id, src.user_id)
         if key not in existing_coach_keys:
@@ -423,9 +417,7 @@ async def get_group_members(
         .all()
     )
     return [
-        SeasonMemberOut(
-            id=s.id, name=s.name, surname=s.surname, birth_year=s.birth_year
-        )
+        SeasonMemberOut(id=s.id, name=s.name, surname=s.surname, birth_year=s.birth_year)
         for s in rows
     ]
 
@@ -454,9 +446,7 @@ async def put_group_members(
     unique_ids = list(set(payload.swimmer_ids))
 
     # Validate all swimmer_ids exist
-    existing_ids = {
-        id_ for (id_,) in db.query(Swimmer.id).filter(Swimmer.id.in_(unique_ids)).all()
-    }
+    existing_ids = {id_ for (id_,) in db.query(Swimmer.id).filter(Swimmer.id.in_(unique_ids)).all()}
     for sid in unique_ids:
         if sid not in existing_ids:
             raise HTTPException(status_code=422, detail=f"Neznámý plavec: id {sid}.")
@@ -491,9 +481,7 @@ async def put_group_members(
         .all()
     )
     return [
-        SeasonMemberOut(
-            id=s.id, name=s.name, surname=s.surname, birth_year=s.birth_year
-        )
+        SeasonMemberOut(id=s.id, name=s.name, surname=s.surname, birth_year=s.birth_year)
         for s in rows
     ]
 

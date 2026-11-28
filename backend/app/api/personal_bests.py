@@ -1,19 +1,19 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.orm import Session, joinedload, contains_eager
-from sqlalchemy import case
-from typing import List, Optional
-from pydantic import BaseModel
 from collections import defaultdict
 
-from app.models import Group, PersonalBest, Swimmer, Discipline, Course
-from app.db import get_db
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
+from sqlalchemy import case
+from sqlalchemy.orm import Session, contains_eager, joinedload
+
 from app.api.schemas import (
     PersonalBestOut,
     PersonalBestStrippedOut,
-    SwimmerPersonalBestOut,
     SwimmerOut,
+    SwimmerPersonalBestOut,
 )
 from app.constants import DISCIPLINE_ORDER
+from app.db import get_db
+from app.models import Course, Discipline, Group, PersonalBest, Swimmer
 
 router = APIRouter(
     prefix="/personal_bests",
@@ -49,9 +49,9 @@ class PB_Payload(BaseModel):
     Payload for filtering personal bests.
     """
 
-    swimmer_ids: Optional[List[int]] = None
-    discipline_ids: Optional[List[int]] = None
-    course: Optional[int] = 25
+    swimmer_ids: list[int] | None = None
+    discipline_ids: list[int] | None = None
+    course: int | None = 25
 
 
 @router.post("", response_model=list[PersonalBestOut])
@@ -111,7 +111,7 @@ async def get_personal_bests_groups(db: Session = Depends(get_db)):
 @router.get("/grouped")
 async def get_personal_bests_by_group(
     group_id: int,
-    course: Optional[int] = Query(25, description="Course length (25 or 50)"),
+    course: int | None = Query(25, description="Course length (25 or 50)"),
     db: Session = Depends(get_db),
 ):
     """
@@ -160,7 +160,7 @@ async def get_personal_bests_by_group(
         )
         swimmers[swimmer_id] = pb.swimmer
 
-    result: List[SwimmerPersonalBestOut] = []
+    result: list[SwimmerPersonalBestOut] = []
 
     for swimmer in swimmers_in_group:
         # Get the PBs for the current swimmer. It will be an empty list if they have none.
@@ -191,9 +191,7 @@ async def get_personal_bests_by_swimmer(swimmer_id: int, db: Session = Depends(g
     if not swimmer:
         raise HTTPException(status_code=404, detail="Swimmer not found")
 
-    personal_bests = (
-        db.query(PersonalBest).filter(PersonalBest.swimmer_id == swimmer_id).all()
-    )
+    personal_bests = db.query(PersonalBest).filter(PersonalBest.swimmer_id == swimmer_id).all()
 
     return personal_bests
 

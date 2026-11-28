@@ -1,4 +1,3 @@
-from typing import List, Optional
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -21,10 +20,10 @@ router = APIRouter(
 class CompetitionInfoOut(BaseModel):
     id: int
     title: str
-    start_date: Optional[str]
-    end_date: Optional[str]
-    location: Optional[str]
-    pool_length: Optional[int]
+    start_date: str | None
+    end_date: str | None
+    location: str | None
+    pool_length: int | None
     csps_competition_id: int
 
     class Config:
@@ -36,7 +35,7 @@ class CompetitionResultDetailOut(BaseModel):
     discipline: str
     discipline_code: str
     time: int
-    points: Optional[int]
+    points: int | None
     improvement: bool
     comparison_to_best: int
     performance: float
@@ -53,7 +52,7 @@ class CompetitionSwimmerResultOut(BaseModel):
     name: str
     surname: str
     birth_year: int
-    results: List[CompetitionResultDetailOut]
+    results: list[CompetitionResultDetailOut]
 
     class Config:
         alias_generator = to_camel
@@ -62,7 +61,7 @@ class CompetitionSwimmerResultOut(BaseModel):
 
 class CompetitionDetailResponse(BaseModel):
     competition: CompetitionInfoOut
-    swimmers: List[CompetitionSwimmerResultOut]
+    swimmers: list[CompetitionSwimmerResultOut]
     total_starts: int
     total_personal_bests: int
     club_records_count: int
@@ -75,10 +74,10 @@ class CompetitionDetailResponse(BaseModel):
 class CompetitionListItemOut(BaseModel):
     id: int
     title: str
-    start_date: Optional[str]
-    end_date: Optional[str]
-    location: Optional[str]
-    pool_length: Optional[int]
+    start_date: str | None
+    end_date: str | None
+    location: str | None
+    pool_length: int | None
     csps_competition_id: int
     has_results: bool
 
@@ -93,12 +92,10 @@ class CompetitionListItemOut(BaseModel):
 @router.get(
     "",
     summary="List competitions with club swimmer results for a given year",
-    response_model=List[CompetitionListItemOut],
+    response_model=list[CompetitionListItemOut],
 )
 async def get_competitions(
-    year: int = Query(
-        default=None, description="Filter by year (defaults to current year)"
-    ),
+    year: int = Query(default=None, description="Filter by year (defaults to current year)"),
     db: Session = Depends(get_db),
 ):
     """Return competitions for the given year where club swimmers have results, ordered newest first."""

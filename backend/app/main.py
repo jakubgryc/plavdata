@@ -1,10 +1,11 @@
 from fastapi import FastAPI
+from slowapi.errors import RateLimitExceeded
+
+from app.api.limiter import custom_rate_limit_handler, limiter
+from app.constants import TARGET_CLUB
 from app.core.logging import setup_logging
 from app.core.middleware import register_middleware
 from app.core.routers import register_routers
-from app.constants import TARGET_CLUB
-from app.api.limiter import custom_rate_limit_handler, limiter
-from slowapi.errors import RateLimitExceeded
 
 if not TARGET_CLUB:
     raise RuntimeError("TARGET_CLUB is not set. Define it in .env to start the API.")
