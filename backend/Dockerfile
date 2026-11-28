@@ -1,5 +1,5 @@
 # Use a Python image with uv pre-installed
-FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim
+FROM ghcr.io/astral-sh/uv:python3.14-trixie-slim
 
 ARG UID=1000
 ARG GID=1000
@@ -24,8 +24,8 @@ USER appuser
 # 5. Install dependencies
 # Since we are 'appuser', uv will create the .venv with correct permissions
 RUN --mount=type=cache,target=/home/appuser/.cache/uv,uid=${UID},gid=${GID} \
-    --mount=type=bind,source=uv.lock,target=uv.lock \
-    --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
+    --mount=type=bind,source=uv.lock,target=uv.lock,relabel=shared \
+    --mount=type=bind,source=pyproject.toml,target=pyproject.toml,relabel=shared \
     uv sync --locked --no-install-project --no-dev
 
 # 6. Copy source code with correct ownership and finish sync
