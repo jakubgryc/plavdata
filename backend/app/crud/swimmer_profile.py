@@ -4,7 +4,20 @@ from datetime import date
 from sqlalchemy import Integer, case, extract, func, select
 from sqlalchemy.orm import Session
 
-from app.api.schemas import PersonalBestDetail
+from app.schemas.profile import (
+    CompetitionDetail,
+    CompetitionResultDetailOut,
+    PersonalBestDetail,
+    PersonalBestsByCourse,
+    QuarterlyImprovement,
+    RecordChanceOut,
+    StartsByStroke,
+    StartsByYear,
+    SwimmerClubRecord,
+    SwimmerStats,
+    TopResult,
+)
+from app.schemas.swimmers import SwimmerBasicInfo
 from app.constants import DNF_THRESHOLD, EXCLUDED_COMPETITION_LOCATIONS
 from app.crud.common import build_result_entry, fetch_club_record_ids
 from app.models import (
@@ -19,24 +32,23 @@ from app.models import (
 )
 
 
-def get_swimmer_basic_info(db: Session, swimmer_id: int) -> dict | None:
-    """Get basic swimmer information."""
+def get_swimmer_basic_info(db: Session, swimmer_id: int) -> SwimmerBasicInfo | None:
     swimmer = db.query(Swimmer).filter(Swimmer.id == swimmer_id).first()
     if not swimmer:
         return None
 
-    return {
-        "id": swimmer.id,
-        "cspsId": swimmer.csps_id,
-        "name": swimmer.name,
-        "surname": swimmer.surname,
-        "birthYear": swimmer.birth_year,
-        "group": swimmer.group_display_name,
-        "sex": swimmer.sex,
-    }
+    return SwimmerBasicInfo(
+        id=swimmer.id,
+        csps_id=swimmer.csps_id,
+        name=swimmer.name,
+        surname=swimmer.surname,
+        birth_year=swimmer.birth_year,
+        group=swimmer.group_display_name,
+        sex=swimmer.sex,
+    )
 
 
-def get_swimmer_stats(db: Session, swimmer_id: int) -> dict:
+def get_swimmer_stats(db: Session, swimmer_id: int) -> SwimmerStats:
     """Get swimmer statistics (starts, competitions, PBs, club records)."""
     current_year = date.today().year
 
@@ -97,17 +109,17 @@ def get_swimmer_stats(db: Session, swimmer_id: int) -> dict:
         or 0
     )
 
-    return {
-        "totalStarts": total_starts,
-        "yearStarts": year_starts,
-        "totalCompetitions": total_competitions,
-        "yearCompetitions": year_competitions,
-        "yearPersonalBests": year_pbs,
-        "clubRecords": club_records_count,
-    }
+    return SwimmerStats(
+        total_starts=total_starts,
+        year_starts=year_starts,
+        total_competitions=total_competitions,
+        year_competitions=year_competitions,
+        year_personal_bests=year_pbs,
+        club_records=club_records_count,
+    )
 
 
-def get_swimmer_top_results(db: Session, swimmer_id: int, limit: int = 3) -> list:
+def get_swimmer_top_results(db: Session, swimmer_id: int, limit: int = 3) -> list[TopResult]:
     """Get swimmer's top results by FINA points (unique disciplines only)."""
 
     ranked_subquery = (
@@ -137,20 +149,18 @@ def get_swimmer_top_results(db: Session, swimmer_id: int, limit: int = 3) -> lis
 
     rows = db.execute(query).all()
 
-    top_results = [
-        {
-            "discipline": row.discipline,
-            "time": row.time,
-            "points": row.points,
-            "date": row.date.isoformat() if row.date else None,
-        }
+    return [
+        TopResult(
+            discipline=row.discipline,
+            time=row.time,
+            points=row.points,
+            date=row.date.isoformat() if row.date else None,
+        )
         for row in rows
     ]
 
-    return top_results
 
-
-def get_swimmer_starts_by_year(db: Session, swimmer_id: int) -> list:
+def get_swimmer_starts_by_year(db: Session, swimmer_id: int) -> list[StartsByYear]:
     """Get number of starts per year for the swimmer."""
     results = (
         db.query(
@@ -165,10 +175,10 @@ def get_swimmer_starts_by_year(db: Session, swimmer_id: int) -> list:
         .all()
     )
 
-    return [{"year": int(row.year), "starts": row.starts} for row in results]
+    return [StartsByYear(year=int(row.year), starts=row.starts) for row in results]
 
 
-def get_swimmer_competitions(db: Session, swimmer_id: int) -> list:
+def get_swimmer_competitions(db: Session, swimmer_id: int) -> list[CompetitionDetail]:
     """Get detailed information about competitions the swimmer attended with individual results."""
     results_data = (
         db.query(
@@ -214,12 +224,20 @@ def get_swimmer_competitions(db: Session, swimmer_id: int) -> list:
 
         competitions_dict[comp_id]["results"].append(build_result_entry(row, club_record_ids))
 
-    result = list(competitions_dict.values())
+    return [
+        CompetitionDetail(
+            competition_id=comp["competitionId"],
+            name=comp["name"],
+            date=comp["date"],
+            location=comp["location"],
+            pool_length=comp["poolLength"],
+            results=[CompetitionResultDetailOut(**entry) for entry in comp["results"]],
+        )
+        for comp in competitions_dict.values()
+    ]
 
-    return result
 
-
-def get_swimmer_personal_bests(db: Session, swimmer_id: int) -> dict:
+def get_swimmer_personal_bests(db: Session, swimmer_id: int) -> PersonalBestsByCourse:
     """Get swimmer's personal bests grouped by course length (25m and 50m)."""
 
     def get_pbs_for_course(course_id: int):
@@ -258,10 +276,10 @@ def get_swimmer_personal_bests(db: Session, swimmer_id: int) -> dict:
             for row in pbs
         ]
 
-    return {"pb25m": format_pbs(pbs_25m), "pb50m": format_pbs(pbs_50m)}
+    return PersonalBestsByCourse(pb25m=format_pbs(pbs_25m), pb50m=format_pbs(pbs_50m))
 
 
-def get_swimmer_starts_by_stroke(db: Session, swimmer_id: int) -> dict:
+def get_swimmer_starts_by_stroke(db: Session, swimmer_id: int) -> StartsByStroke:
     """Get total number of starts by stroke type for a swimmer."""
     results = (
         db.query(Discipline.code, func.count(Result.id).label("starts"))
@@ -280,17 +298,16 @@ def get_swimmer_starts_by_stroke(db: Session, swimmer_id: int) -> dict:
         code = row.code.upper().split()[1]
         stroke_counts[code] += row.starts
 
-    # Ensure all stroke types are present in the result
-    return {
-        "Z": stroke_counts.get("Z", 0),
-        "P": stroke_counts.get("P", 0),
-        "M": stroke_counts.get("M", 0),
-        "K": stroke_counts.get("K", 0),
-        "O": stroke_counts.get("O", 0),
-    }
+    return StartsByStroke(
+        Z=stroke_counts.get("Z", 0),
+        P=stroke_counts.get("P", 0),
+        M=stroke_counts.get("M", 0),
+        K=stroke_counts.get("K", 0),
+        O=stroke_counts.get("O", 0),
+    )
 
 
-def get_swimmer_quarterly_improvements(db: Session, swimmer_id: int) -> list:
+def get_swimmer_quarterly_improvements(db: Session, swimmer_id: int) -> list[QuarterlyImprovement]:
     """Get quarterly improvement statistics for a swimmer."""
 
     quarter_expr = func.extract("quarter", Result.date)
@@ -321,20 +338,20 @@ def get_swimmer_quarterly_improvements(db: Session, swimmer_id: int) -> list:
         )
 
         quarterly_data.append(
-            {
-                "quarter": f"Q{int(row.quarter)} {int(row.year)}",
-                "year": int(row.year),
-                "quarterNum": int(row.quarter),
-                "totalStarts": total_starts,
-                "improvements": improvements,
-                "improvementRate": improvement_rate,
-            }
+            QuarterlyImprovement(
+                quarter=f"Q{int(row.quarter)} {int(row.year)}",
+                year=int(row.year),
+                quarter_num=int(row.quarter),
+                total_starts=total_starts,
+                improvements=improvements,
+                improvement_rate=improvement_rate,
+            )
         )
 
     return quarterly_data
 
 
-def get_swimmer_club_records(db: Session, swimmer_id: int) -> list:
+def get_swimmer_club_records(db: Session, swimmer_id: int) -> list[SwimmerClubRecord]:
     """
     Get all club records currently held by the swimmer, grouped per result:
     one swim standing as the record in several age categories is a single
@@ -384,10 +401,23 @@ def get_swimmer_club_records(db: Session, swimmer_id: int) -> list:
         # ordered by max_age, so categories end up youngest -> oldest
         entry["ageCategories"].append(row.age_category)
 
-    return list(grouped.values())
+    return [
+        SwimmerClubRecord(
+            result_id=entry["resultId"],
+            course_length=entry["courseLength"],
+            discipline_code=entry["disciplineCode"],
+            age_categories=entry["ageCategories"],
+            time=entry["time"],
+            date=entry["date"],
+            competition_location=entry["competitionLocation"],
+            split_time=entry["splitTime"],
+            relay_part=entry["relayPart"],
+        )
+        for entry in grouped.values()
+    ]
 
 
-def get_swimmer_record_chances(db: Session, swimmer_id: int) -> list | None:
+def get_swimmer_record_chances(db: Session, swimmer_id: int) -> list[RecordChanceOut] | None:
     """
     For every club record, compare the swimmer's personal best (same
     discipline + course) with the record time and report the gap.
@@ -473,19 +503,19 @@ def get_swimmer_record_chances(db: Session, swimmer_id: int) -> list | None:
         beatable = swimmer_age is not None and row.max_age >= swimmer_age
         gap = pb_time - row.record_time if pb_time is not None else None
         chances.append(
-            {
-                "courseLength": row.course_length,
-                "disciplineCode": row.discipline_code.replace(" K", " VZ"),
-                "ageCategory": row.age_category,
-                "maxAge": row.max_age,
-                "recordTime": row.record_time,
-                "holderId": row.holder_id,
-                "holderName": row.holder_name,
-                "holderSurname": row.holder_surname,
-                "beatable": beatable,
-                "holdsRecord": row.holder_id == swimmer_id,
-                "pbTime": pb_time,
-                "gap": gap,
-            }
+            RecordChanceOut(
+                course_length=row.course_length,
+                discipline_code=row.discipline_code.replace(" K", " VZ"),
+                age_category=row.age_category,
+                max_age=row.max_age,
+                record_time=row.record_time,
+                holder_id=row.holder_id,
+                holder_name=row.holder_name,
+                holder_surname=row.holder_surname,
+                beatable=beatable,
+                holds_record=row.holder_id == swimmer_id,
+                pb_time=pb_time,
+                gap=gap,
+            )
         )
     return chances

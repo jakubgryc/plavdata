@@ -2,18 +2,9 @@ from collections import defaultdict
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
-from pydantic.alias_generators import to_camel
 from sqlalchemy import and_, func
 from sqlalchemy.orm import Session, contains_eager
 
-from app.api.schemas import (
-    CourseOut,
-    DisciplineOut,
-    ResultOut,
-    SwimmerOut,
-    SwimmerResultOut,
-)
 from app.constants import EXCLUDED_COMPETITION_LOCATIONS
 from app.crud.results import (
     get_club_records,
@@ -22,37 +13,23 @@ from app.crud.results import (
 )
 from app.db import get_db
 from app.models import Course, Discipline, Result, Swimmer
+from app.schemas.common import CourseOut, DisciplineOut
+from app.schemas.results import (
+    ClubRecordOut,
+    ComparisonRequest,
+    PaginatedSwimmerResultRowOut,
+    RecordHolderOut,
+    RecordProgressionStepOut,
+    ResultOut,
+    SwimmerResultOut,
+    SwimmerResultRowOut,
+)
+from app.schemas.swimmers import SwimmerOut
 
 router = APIRouter(
     prefix="/results",
     tags=["results"],
 )
-
-
-class ComparisonRequest(BaseModel):
-    swimmer_ids: list[int]
-    discipline_code: str
-    course: int | None = 25
-
-
-class ClubRecordOut(BaseModel):
-    discipline_code: str
-    age_category: str
-    swimmer_id: int
-    name: str
-    surname: str
-    birth_year: int
-    sex: str
-    time: int
-    age_at_result: int
-    split_time: bool | None = None
-    relay_part: bool | None = None
-    competition_location: str | None = None
-    date: datetime
-
-    class Config:
-        alias_generator = to_camel
-        populate_by_name = True
 
 
 @router.post(
@@ -135,24 +112,6 @@ async def get_results(
     return swimmer_results
 
 
-class RecordProgressionStepOut(BaseModel):
-    result_id: int
-    swimmer_id: int
-    name: str
-    surname: str
-    time: int
-    previous_time: int | None = None
-    age_at_result: int | None = None
-    split_time: bool | None = None
-    relay_part: bool | None = None
-    competition_location: str | None = None
-    date: datetime
-
-    class Config:
-        alias_generator = to_camel
-        populate_by_name = True
-
-
 @router.get(
     "/record-progression",
     summary="Get historical progression of a club record",
@@ -229,20 +188,6 @@ async def get_all_club_records(
     return club_records_out
 
 
-class RecordHolderOut(BaseModel):
-    swimmer_id: int
-    name: str
-    surname: str
-    sex: str
-    record_count: int
-    record_count_25: int
-    record_count_50: int
-
-    class Config:
-        alias_generator = to_camel
-        populate_by_name = True
-
-
 @router.get(
     "/record-holders",
     summary="Rank swimmers by number of club records held",
@@ -270,34 +215,6 @@ async def get_all_record_holders(db: Session = Depends(get_db)):
     ]
 
 
-class SwimmerResultRowOut(BaseModel):
-    result_id: int
-    swimmer_id: int
-    swimmer_name: str
-    swimmer_surname: str
-    split_time: bool
-    relay_part: bool
-    birth_year: int
-    time: int
-    points: int | None = None
-    pool_length: int
-    location: str | None = None
-    date: datetime
-
-    class Config:
-        alias_generator = to_camel
-        populate_by_name = True
-
-
-class PaginatedSwimmerResultRowOut(BaseModel):
-    total: int
-    page: int
-    page_limit: int
-    results: list[SwimmerResultRowOut]
-
-    class Config:
-        alias_generator = to_camel
-        populate_by_name = True
 
 
 @router.get("/statistics", summary="Get results", response_model=PaginatedSwimmerResultRowOut)

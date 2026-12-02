@@ -5,13 +5,12 @@ Admin API endpoints for managing swimmers.
 import asyncio
 import json
 import logging
-from datetime import date, datetime
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
 from sqlalchemy import asc, desc, func
 from sqlalchemy.orm import Session
 
@@ -20,6 +19,16 @@ from app.crud.update_club_records import update_club_records
 from app.crud.update_personal_bests import update_personal_bests
 from app.db import get_db
 from app.models import Group, Swimmer, Training, User
+from app.schemas.admin import (
+    AdminUserOut,
+    BulkUpdateSwimmersRequest,
+    BulkUpdateSwimmersResponse,
+    PaginatedSwimmersResponse,
+    SwimmerAdminOut,
+    SyncCompetitionsRequest,
+    SyncResultsRequest,
+    UpdateSwimmerRequest,
+)
 from app.services.email import generate_password, send_email
 from scripts.db.calculate_improvements import calculate_improvements
 from scripts.db.link_results_to_competitions import link_results_to_competitions
@@ -29,80 +38,6 @@ from scripts.db.sync_results import sync_results_generator
 router = APIRouter(tags=["admin"], prefix="/admin")
 
 
-class SwimmerAdminOut(BaseModel):
-    id: int
-    name: str
-    surname: str
-    birth_year: int
-    group_id: int | None
-    group_display_name: str | None
-    sex: str
-    membership_start: date | None
-    membership_end: date | None
-    is_active: bool
-    show_in_comparison: bool
-    show_in_personal_bests: bool
-    show_in_relay_builder: bool
-    yarmill_user_id: int | None
-
-    class Config:
-        from_attributes = True
-
-    @classmethod
-    def from_swimmer(cls, swimmer: Swimmer, group_display_name: str | None = None):
-        """Create SwimmerAdminOut with is_active calculated."""
-        is_active = swimmer.membership_end is None or swimmer.membership_end >= date.today()
-        return cls(
-            id=swimmer.id,
-            name=swimmer.name,
-            surname=swimmer.surname,
-            birth_year=swimmer.birth_year,
-            group_id=swimmer.group_id,
-            group_display_name=group_display_name,
-            sex=swimmer.sex,
-            membership_start=swimmer.membership_start,
-            membership_end=swimmer.membership_end,
-            is_active=is_active,
-            show_in_comparison=swimmer.show_in_comparison,
-            show_in_personal_bests=swimmer.show_in_personal_bests,
-            show_in_relay_builder=swimmer.show_in_relay_builder,
-            yarmill_user_id=swimmer.yarmill_user_id,
-        )
-
-
-class PaginatedSwimmersResponse(BaseModel):
-    swimmers: list[SwimmerAdminOut]
-    total: int
-    page: int
-    page_size: int
-    total_pages: int
-
-
-class UpdateSwimmerRequest(BaseModel):
-    group_id: int | None = None
-    show_in_comparison: bool | None = None
-    show_in_personal_bests: bool | None = None
-    show_in_relay_builder: bool | None = None
-    # Explicit null clears the mapping — handlers check model_fields_set, not the value.
-    yarmill_user_id: int | None = None
-
-
-class SwimmerUpdateItem(BaseModel):
-    swimmer_id: int
-    updates: UpdateSwimmerRequest
-
-
-class BulkUpdateSwimmersRequest(BaseModel):
-    updates: list[SwimmerUpdateItem]
-
-
-class BulkUpdateSwimmersResponse(BaseModel):
-    success_count: int
-    error_count: int
-    updated_swimmers: list[SwimmerAdminOut]
-    errors: list[dict]
-
-
 @router.get("/swimmers", response_model=PaginatedSwimmersResponse)
 async def get_all_swimmers_admin(
     page: int = Query(1, ge=1),
@@ -110,8 +45,8 @@ async def get_all_swimmers_admin(
     search: str | None = None,
     group_filter: int | None = Query(None, alias="group_id"),
     active_only: bool = Query(False),
-    sort_by: str = Query("surname", regex="^(surname|name|birth_year)$"),
-    sort_order: str = Query("asc", regex="^(asc|desc)$"),
+    sort_by: str = Query("surname", pattern="^(surname|name|birth_year)$"),
+    sort_order: str = Query("asc", pattern="^(asc|desc)$"),
     current_user: Annotated[User, Depends(get_current_user)] = None,
     db: Session = Depends(get_db),
 ):
@@ -312,11 +247,6 @@ async def update_swimmer(
     return SwimmerAdminOut.from_swimmer(swimmer, group_display_name)
 
 
-class SyncResultsRequest(BaseModel):
-    after_date: str
-    before_date: str
-
-
 @router.post("/sync/results")
 async def sync_results_action(
     request: SyncResultsRequest,
@@ -342,11 +272,6 @@ async def sync_results_action(
             yield f"data: {json.dumps(error_data)}\n\n"
 
     return StreamingResponse(event_publisher(), media_type="text/event-stream")
-
-
-class SyncCompetitionsRequest(BaseModel):
-    year: int | None = None
-    month: int | None = None  # 1-12, only valid together with year
 
 
 @router.post("/sync/competitions")
@@ -412,18 +337,6 @@ async def api_update_club_records(
 # ---------------------------------------------------------------------------
 
 logger = logging.getLogger(__name__)
-
-
-class AdminUserOut(BaseModel):
-    id: int
-    username: str
-    email: str | None
-    role: str
-    is_active: bool
-    created_at: datetime
-
-    class Config:
-        from_attributes = True
 
 
 @router.get("/users", response_model=list[AdminUserOut])

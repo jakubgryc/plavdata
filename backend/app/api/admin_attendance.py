@@ -7,7 +7,6 @@ from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_admin
@@ -22,6 +21,17 @@ from app.models import (
     TrainingSchedule,
     User,
 )
+from app.schemas.attendance_admin import (
+    CoachesIn,
+    CoachOut,
+    GroupOut,
+    MembersIn,
+    ScheduleIn,
+    ScheduleSlotOut,
+    SeasonIn,
+    SeasonMemberOut,
+    SeasonOut,
+)
 
 router = APIRouter(tags=["admin-attendance"], prefix="/admin")
 
@@ -29,22 +39,6 @@ router = APIRouter(tags=["admin-attendance"], prefix="/admin")
 # ---------------------------------------------------------------------------
 # Schemas
 # ---------------------------------------------------------------------------
-
-
-class SeasonOut(BaseModel):
-    id: int
-    name: str
-    start_date: date
-    end_date: date
-
-    class Config:
-        from_attributes = True
-
-
-class SeasonIn(BaseModel):
-    name: str
-    start_date: date
-    end_date: date
 
 
 # ---------------------------------------------------------------------------
@@ -280,51 +274,6 @@ async def copy_season_config(
 # Task 6 Schemas
 # ---------------------------------------------------------------------------
 
-
-class SeasonMemberOut(BaseModel):
-    id: int
-    name: str
-    surname: str
-    birth_year: int
-
-    class Config:
-        from_attributes = True
-
-
-class MembersIn(BaseModel):
-    swimmer_ids: list[int]
-
-
-class ScheduleSlotOut(BaseModel):
-    weekday: int
-    start_time: str
-    end_time: str
-
-
-class ScheduleIn(BaseModel):
-    slots: list[ScheduleSlotOut]
-
-
-class CoachOut(BaseModel):
-    id: int
-    username: str
-    is_active: bool
-
-    class Config:
-        from_attributes = True
-
-
-class CoachesIn(BaseModel):
-    user_ids: list[int]
-
-
-class GroupOut(BaseModel):
-    id: int
-    name: str
-    display_name_cs: str
-
-    class Config:
-        from_attributes = True
 
 
 # ---------------------------------------------------------------------------

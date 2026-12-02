@@ -9,6 +9,7 @@ from app.crud.update_club_records import (
     EXCLUDED_DISCIPLINE_COURSES,
     RECORD_DISCIPLINES,
 )
+from app.schemas.stats import DashboardMetrics, DashboardStats, MetricPair
 from app.models import (
     AgeCategory,
     Course,
@@ -345,7 +346,7 @@ def get_club_records(db: Session, limit: int = 5, oldest: bool = False) -> list:
     return _group_steps(_fetch_record_steps(db), limit, oldest)
 
 
-def get_dashboard_stats(db: Session, period_type: PeriodType = PeriodType.YEAR) -> dict:
+def get_dashboard_stats(db: Session, period_type: PeriodType = PeriodType.YEAR) -> DashboardStats:
     """
     Get all dashboard statistics for current and previous period.
 
@@ -373,30 +374,30 @@ def get_dashboard_stats(db: Session, period_type: PeriodType = PeriodType.YEAR) 
     # (the expensive window query runs once per dashboard load, not 4×)
     record_steps = _fetch_record_steps(db)
 
-    return {
-        "periodType": period_type.value,
-        "currentPeriod": current_label,
-        "previousPeriod": previous_label,
-        "stats": {
-            "totalStarts": {
-                "current": get_results_count(db, current_period, period_type),
-                "previous": get_results_count(db, previous_period, period_type),
-            },
-            "totalMeets": {
-                "current": get_meets_count(db, current_period, period_type),
-                "previous": get_meets_count(db, previous_period, period_type),
-            },
-            "clubRecords": {
-                "current": _count_steps_in_period(record_steps, current_period, period_type),
-                "previous": _count_steps_in_period(record_steps, previous_period, period_type),
-            },
-            "personalBests": {
-                "current": get_personal_bests_count(db, current_period, period_type),
-                "previous": get_personal_bests_count(db, previous_period, period_type),
-            },
-        },
-        "topMen": get_top_swimmers_by_points(db, "male", limit=10),
-        "topWomen": get_top_swimmers_by_points(db, "female", limit=10),
-        "recentRecords": _group_steps(record_steps, limit=10, oldest=False),
-        "oldestRecords": _group_steps(record_steps, limit=10, oldest=True),
-    }
+    return DashboardStats(
+        period_type=period_type.value,
+        current_period=current_label,
+        previous_period=previous_label,
+        stats=DashboardMetrics(
+            total_starts=MetricPair(
+                current=get_results_count(db, current_period, period_type),
+                previous=get_results_count(db, previous_period, period_type),
+            ),
+            total_meets=MetricPair(
+                current=get_meets_count(db, current_period, period_type),
+                previous=get_meets_count(db, previous_period, period_type),
+            ),
+            club_records=MetricPair(
+                current=_count_steps_in_period(record_steps, current_period, period_type),
+                previous=_count_steps_in_period(record_steps, previous_period, period_type),
+            ),
+            personal_bests=MetricPair(
+                current=get_personal_bests_count(db, current_period, period_type),
+                previous=get_personal_bests_count(db, previous_period, period_type),
+            ),
+        ),
+        top_men=get_top_swimmers_by_points(db, "male", limit=10),
+        top_women=get_top_swimmers_by_points(db, "female", limit=10),
+        recent_records=_group_steps(record_steps, limit=10, oldest=False),
+        oldest_records=_group_steps(record_steps, limit=10, oldest=True),
+    )

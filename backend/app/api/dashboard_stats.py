@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.crud.stats import PeriodType, get_dashboard_stats
 from app.db import get_db
+from app.schemas.stats import DashboardStats
 
 router = APIRouter(
     prefix="/stats",
@@ -10,7 +11,7 @@ router = APIRouter(
 )
 
 
-@router.get("/dashboard", response_model=dict)
+@router.get("/dashboard", response_model=DashboardStats)
 async def dashboard_stats(
     period_type: PeriodType = Query(
         PeriodType.YEAR,

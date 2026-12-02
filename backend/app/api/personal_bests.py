@@ -1,19 +1,20 @@
 from collections import defaultdict
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
 from sqlalchemy import case
 from sqlalchemy.orm import Session, contains_eager, joinedload
 
-from app.api.schemas import (
-    PersonalBestOut,
-    PersonalBestStrippedOut,
-    SwimmerOut,
-    SwimmerPersonalBestOut,
-)
 from app.constants import DISCIPLINE_ORDER
 from app.db import get_db
 from app.models import Course, Discipline, Group, PersonalBest, Swimmer
+from app.schemas.personal_bests import (
+    PBGroupOut,
+    PersonalBestFilter,
+    PersonalBestOut,
+    PersonalBestStrippedOut,
+    SwimmerPersonalBestOut,
+)
+from app.schemas.swimmers import SwimmerOut
 
 router = APIRouter(
     prefix="/personal_bests",
@@ -32,35 +33,12 @@ def discipline_case():
     )
 
 
-class PBGroupOut(BaseModel):
-    """
-    A group that has at least one swimmer visible in the personal bests view.
-    """
-
-    id: int
-    display_name_cs: str
-
-    class Config:
-        from_attributes = True
-
-
-class PB_Payload(BaseModel):
-    """
-    Payload for filtering personal bests.
-    """
-
-    swimmer_ids: list[int] | None = None
-    discipline_ids: list[int] | None = None
-    course: int | None = 25
-
-
 @router.post("", response_model=list[PersonalBestOut])
-async def get_personal_bests(payload: PB_Payload, db: Session = Depends(get_db)):
+async def get_personal_bests(payload: PersonalBestFilter, db: Session = Depends(get_db)):
     """Get personal bests filtered by swimmer IDs, discipline IDs, and course length."""
-    payload = dict(payload)
-    swimmer_ids = payload.get("swimmer_ids", [])
-    discipline_ids = payload.get("discipline_ids", [])
-    course = payload.get("course", 25)
+    swimmer_ids = payload.swimmer_ids
+    discipline_ids = payload.discipline_ids
+    course = payload.course
 
     query = db.query(PersonalBest).options(
         joinedload(PersonalBest.swimmer).joinedload(Swimmer.group_rel),
@@ -108,7 +86,7 @@ async def get_personal_bests_groups(db: Session = Depends(get_db)):
     return groups
 
 
-@router.get("/grouped")
+@router.get("/grouped", response_model=list[SwimmerPersonalBestOut])
 async def get_personal_bests_by_group(
     group_id: int,
     course: int | None = Query(25, description="Course length (25 or 50)"),

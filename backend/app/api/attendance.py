@@ -7,10 +7,9 @@ from typing import Annotated
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.api.admin_attendance import SeasonOut, get_season_for_date
+from app.api.admin_attendance import get_season_for_date
 from app.auth import get_current_user
 from app.db import get_db
 from app.models import (
@@ -24,6 +23,20 @@ from app.models import (
     TrainingSchedule,
     User,
 )
+from app.schemas.attendance import (
+    AttendanceEntry,
+    ContextGroup,
+    ContextOut,
+    DayOut,
+    ImportSource,
+    SaveDayIn,
+    ScheduleSlot,
+    SwimmerBrief,
+    TrainingOut,
+    WeekDayOut,
+    WeekOut,
+)
+from app.schemas.attendance_admin import SeasonOut
 
 router = APIRouter(tags=["attendance"], prefix="/attendance")
 
@@ -57,90 +70,6 @@ def _check_group_access(db: Session, season_id: int, group_id: int, user: User) 
             status_code=403,
             detail="K této skupině nemáš přístup.",
         )
-
-
-# ---------------------------------------------------------------------------
-# Schemas
-# ---------------------------------------------------------------------------
-
-
-class ScheduleSlot(BaseModel):
-    weekday: int
-    start_time: str
-    end_time: str
-
-
-class ContextGroup(BaseModel):
-    id: int
-    display_name_cs: str
-    schedule: list[ScheduleSlot]
-
-
-class ContextOut(BaseModel):
-    season: SeasonOut | None
-    groups: list[ContextGroup]
-
-
-class SwimmerBrief(BaseModel):
-    id: int
-    name: str
-    surname: str
-
-
-class AttendanceEntry(BaseModel):
-    swimmer_id: int
-    present: bool
-
-
-class TrainingOut(BaseModel):
-    total_meters: int | None
-    drill_meters: int | None
-    kick_meters: int | None
-    description: str | None
-    duration_minutes: int | None
-    saved_by_name: str
-    saved_at: datetime
-    attendance: list[AttendanceEntry]
-
-
-class DayOut(BaseModel):
-    date: date
-    is_training_day: bool
-    schedule: ScheduleSlot | None
-    swimmers: list[SwimmerBrief]
-    training: TrainingOut | None
-
-
-class SaveDayIn(BaseModel):
-    group_id: int
-    date: date
-    attendance: list[AttendanceEntry]
-    total_meters: int | None = None
-    drill_meters: int | None = None
-    kick_meters: int | None = None
-    description: str | None = None
-    duration_minutes: int | None = None
-
-
-class WeekDayOut(BaseModel):
-    date: date
-    is_training_day: bool
-    schedule: ScheduleSlot | None
-    filled: bool
-    present_count: int | None
-    saved_by_name: str | None
-    saved_at: datetime | None
-    attendance: list[AttendanceEntry]
-
-
-class ImportSource(BaseModel):
-    group_id: int
-    display_name_cs: str
-
-
-class WeekOut(BaseModel):
-    swimmers: list[SwimmerBrief]
-    days: list[WeekDayOut]
 
 
 # ---------------------------------------------------------------------------

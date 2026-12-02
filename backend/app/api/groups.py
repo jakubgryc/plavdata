@@ -5,7 +5,6 @@ Admin API endpoints for managing groups.
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -20,65 +19,16 @@ from app.models import (
     TrainingSchedule,
     User,
 )
+from app.schemas.groups import (
+    CreateGroupRequest,
+    GroupDetail,
+    GroupOut,
+    ReorderGroupsRequest,
+    SwimmerInGroup,
+    UpdateGroupRequest,
+)
 
 router = APIRouter(tags=["admin"], prefix="/admin/groups")
-
-
-class GroupOut(BaseModel):
-    id: int
-    name: str
-    display_name_cs: str
-    display_order: int
-    swimmer_count: int
-    yarmill_group_id: int | None
-    is_morning_group: bool
-
-    class Config:
-        from_attributes = True
-
-
-class GroupDetail(BaseModel):
-    id: int
-    name: str
-    display_name_cs: str
-    display_order: int
-    swimmer_count: int
-    active_swimmer_count: int
-    yarmill_group_id: int | None
-    is_morning_group: bool
-
-    class Config:
-        from_attributes = True
-
-
-class CreateGroupRequest(BaseModel):
-    name: str
-    display_name_cs: str
-
-
-class UpdateGroupRequest(BaseModel):
-    name: str | None = None
-    display_name_cs: str | None = None
-    # Explicit null clears the mapping — the handler checks model_fields_set.
-    yarmill_group_id: int | None = None
-    is_morning_group: bool | None = None
-
-
-class ReorderGroupsRequest(BaseModel):
-    # Group ids in the desired display order (first = position 0)
-    ordered_ids: list[int]
-
-
-class SwimmerInGroup(BaseModel):
-    id: int
-    name: str
-    surname: str
-    birth_year: int
-    sex: str
-    membership_end: str | None = None
-
-    class Config:
-        from_attributes = True
 
 
 @router.get("", response_model=list[GroupOut])

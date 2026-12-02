@@ -1,39 +1,24 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel
-from pydantic.alias_generators import to_camel
 from sqlalchemy.orm import Session
 
 from app.api.limiter import limiter
-from app.api.schemas import BestRelayResponse, EqualRelaysResponse
 from app.crud.tools.best_relay import (
     calculate_best_freestyle_relay,
     calculate_best_medley_relay,
     calculate_equal_relays,
 )
 from app.db import get_db
+from app.schemas.relay import (
+    BestRelayRequest,
+    BestRelayResponse,
+    EqualRelaysRequest,
+    EqualRelaysResponse,
+)
 
 router = APIRouter(
     prefix="/utils",
     tags=["utils"],
 )
-
-
-class BestRelayRequest(BaseModel):
-    swimmer_ids: list[int]
-    relay_type: str = "freestyle"
-
-    class Config:
-        alias_generator = to_camel
-        populate_by_name = True
-
-
-class EqualRelaysRequest(BaseModel):
-    swimmer_ids: list[int]
-    num_relays: int = 2
-
-    class Config:
-        alias_generator = to_camel
-        populate_by_name = True
 
 
 @router.post("/best-relay", response_model=BestRelayResponse)

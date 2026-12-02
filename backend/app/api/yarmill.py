@@ -12,7 +12,6 @@ from datetime import date, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.admin_attendance import get_season_for_date
@@ -33,50 +32,17 @@ from app.models import (
     TrainingSchedule,
     User,
 )
+from app.schemas.yarmill import (
+    CopyRealityRequest,
+    CopyRealityResponse,
+    SyncAttendanceRequest,
+    SyncAttendanceResponse,
+    SyncPlanRequest,
+    SyncPlanResponse,
+)
 from app.services.yarmill import YarmillClient, YarmillError
 
 router = APIRouter(tags=["yarmill"], prefix="/yarmill")
-
-
-# ---------------------------------------------------------------------------
-# Schemas
-# ---------------------------------------------------------------------------
-
-
-class SyncPlanRequest(BaseModel):
-    group_id: int
-    week_start: date  # must be a Monday
-    # Days to sync (cells + publish copy); None/empty = the whole week.
-    days: list[date] | None = None
-    yarmill_token: str
-
-
-class SyncPlanResponse(BaseModel):
-    synced_days: int
-    skipped_swimmers: int
-    details: str
-
-
-class SyncAttendanceRequest(BaseModel):
-    group_id: int
-    date: date
-    yarmill_token: str
-
-
-class CopyRealityRequest(BaseModel):
-    group_id: int
-    week_start: date  # must be a Monday
-    yarmill_token: str
-
-
-class CopyRealityResponse(BaseModel):
-    details: str
-
-
-class SyncAttendanceResponse(BaseModel):
-    synced: int
-    skipped: int
-    details: str
 
 
 # ---------------------------------------------------------------------------

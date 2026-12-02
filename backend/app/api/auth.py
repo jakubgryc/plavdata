@@ -10,7 +10,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
@@ -25,49 +24,19 @@ from app.auth import (
 )
 from app.db import get_db
 from app.models import User
+from app.schemas.auth import (
+    ChangePasswordRequest,
+    ForgotPasswordRequest,
+    LoginRequest,
+    LoginResponse,
+    RegisterRequest,
+    UserResponse,
+)
 from app.services.email import generate_password, send_email
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["auth"])
-
-
-class LoginRequest(BaseModel):
-    # Accepts either a username or an email address.
-    username: str
-    password: str
-
-
-class LoginResponse(BaseModel):
-    access_token: str
-    token_type: str
-    username: str
-    role: str
-
-
-class UserResponse(BaseModel):
-    id: int
-    username: str
-    email: str | None = None
-    role: str
-    is_active: bool
-
-    class Config:
-        from_attributes = True
-
-
-class RegisterRequest(BaseModel):
-    email: str
-    username: str
-
-
-class ChangePasswordRequest(BaseModel):
-    current_password: str
-    new_password: str
-
-
-class ForgotPasswordRequest(BaseModel):
-    email: str
 
 
 @router.post("/auth/login", response_model=LoginResponse)
