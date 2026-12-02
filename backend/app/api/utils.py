@@ -1,5 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, HTTPException, Request
 
 from app.api.limiter import limiter
 from app.services.relay import (
@@ -7,7 +6,7 @@ from app.services.relay import (
     calculate_best_medley_relay,
     calculate_equal_relays,
 )
-from app.db import get_db
+from app.core.deps import DbSession
 from app.schemas.relay import (
     BestRelayRequest,
     BestRelayResponse,
@@ -23,8 +22,8 @@ router = APIRouter(
 
 @router.post("/best-relay", response_model=BestRelayResponse)
 @limiter.limit("20/minute")
-async def calculate_best_relay(
-    data: BestRelayRequest, request: Request, db: Session = Depends(get_db)
+def calculate_best_relay(
+    data: BestRelayRequest, request: Request, db: DbSession
 ):
     if len(data.swimmer_ids) < 4:
         raise HTTPException(status_code=400, detail="At least 4 swimmers required")
@@ -56,8 +55,8 @@ async def calculate_best_relay(
 
 @router.post("/equal-relays", response_model=EqualRelaysResponse)
 @limiter.limit("20/minute")
-async def calculate_equal_relays_endpoint(
-    data: EqualRelaysRequest, request: Request, db: Session = Depends(get_db)
+def calculate_equal_relays_endpoint(
+    data: EqualRelaysRequest, request: Request, db: DbSession
 ):
     """
     Split swimmers into balanced teams for equal relays.
