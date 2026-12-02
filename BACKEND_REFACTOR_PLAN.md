@@ -139,7 +139,7 @@ backend/app/
   - `GET /swimmers`: remove `joinedload(Swimmer.personal_bests)` (response only needs id/name/surname).
   - `fetch_results` failure path: log and raise instead of returning `[]` silently.
 - [x] **5.8 Comment pass.** Per file group (`api/`, `services/`, `jobs/`, `models/`+`schemas/`+`core/`): remove banner comments and restating docstrings per rule 5; keep domain-rule docstrings (club records, progression, record chances, morning groups, Yarmill quirks).
-- [ ] **5.9 USER:** diff `openapi.json`, `alembic` empty autogenerate, full manual click-through.
+- [x] **5.9 USER:** diff `openapi.json`, `alembic` empty autogenerate, full manual click-through.
 
 ---
 
