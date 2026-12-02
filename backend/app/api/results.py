@@ -2,7 +2,7 @@ from collections import defaultdict
 from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, Query
-from sqlalchemy import and_, func
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import contains_eager
 
 from app.constants import EXCLUDED_COMPETITION_LOCATIONS
@@ -53,22 +53,21 @@ def get_results(
     discipline_code = request.discipline_code
     course = request.course
 
-    query = (
-        db.query(Result)
+    query = db.scalars(
+        select(Result)
         .join(Result.swimmer)
         .join(Result.discipline)
         .join(Result.course)
-        .filter(Swimmer.id.in_(swimmer_ids))
-        .filter(Discipline.code == discipline_code)
-        .filter(Course.length == course)
+        .where(Swimmer.id.in_(swimmer_ids))
+        .where(Discipline.code == discipline_code)
+        .where(Course.length == course)
         .options(
             contains_eager(Result.swimmer).joinedload(Swimmer.group_rel),
             contains_eager(Result.discipline),
             contains_eager(Result.course),
         )
         .order_by(Swimmer.surname.asc(), Result.date.asc())
-        .all()
-    )
+    ).all()
 
     # Group results by swimmer while preserving order of appearance from the query
     grouped = defaultdict(list)
@@ -230,7 +229,7 @@ def get_statistics(
     page_limit: int = Query(25, ge=1, le=100),
 ):
     query = (
-        db.query(
+        select(
             Result.id.label("result_id"),
             Swimmer.id.label("swimmer_id"),
             Swimmer.name.label("swimmer_name"),
@@ -284,14 +283,14 @@ def get_statistics(
         ranked = query.add_columns(
             func.row_number().over(partition_by=Swimmer.id, order_by=Result.time).label("rn")
         ).subquery()
-        query = db.query(ranked).filter(ranked.c.rn == 1).order_by(ranked.c.time, ranked.c.date)
-        total = query.count()
+        query = select(ranked).where(ranked.c.rn == 1).order_by(ranked.c.time, ranked.c.date)
+        total = db.scalar(select(func.count()).select_from(query.subquery()))
     else:
-        total = query.count()
+        total = db.scalar(select(func.count()).select_from(query.subquery()))
         query = query.order_by(Result.time, Result.date)
 
     offset = (page - 1) * page_limit
-    rows = query.offset(offset).limit(page_limit).all()
+    rows = db.execute(query.offset(offset).limit(page_limit)).all()
     rows_out = [
         SwimmerResultRowOut(
             result_id=row.result_id,

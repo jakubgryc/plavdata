@@ -1,6 +1,6 @@
 from datetime import date
 
-from sqlalchemy import func
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import CoachGroup, Group, SeasonGroupMember, Swimmer, Training, TrainingSchedule
@@ -16,14 +16,18 @@ from app.services.errors import ServiceError
 
 
 def _require_group(db: Session, group_id: int) -> Group:
-    group = db.query(Group).filter(Group.id == group_id).first()
+    group = db.scalars(select(Group).where(Group.id == group_id)).first()
     if not group:
         raise ServiceError("Group not found", 404)
     return group
 
 
 def _swimmer_count(db: Session, group_id: int) -> int:
-    return db.query(Swimmer).filter(Swimmer.group_id == group_id).count()
+    return db.scalar(
+        select(func.count()).select_from(
+            select(Swimmer).where(Swimmer.group_id == group_id).subquery()
+        )
+    )
 
 
 def _group_out(group: Group, swimmer_count: int) -> GroupOut:
@@ -39,7 +43,7 @@ def _group_out(group: Group, swimmer_count: int) -> GroupOut:
 
 
 def list_groups(db: Session) -> list[GroupOut]:
-    groups = db.query(Group).order_by(Group.display_order, Group.name).all()
+    groups = db.scalars(select(Group).order_by(Group.display_order, Group.name)).all()
     return [_group_out(group, _swimmer_count(db, group.id)) for group in groups]
 
 
@@ -49,7 +53,7 @@ def reorder_groups(db: Session, reorder_data: ReorderGroupsRequest) -> None:
     if len(set(ordered_ids)) != len(ordered_ids):
         raise ServiceError("Duplicate group ids in ordered_ids", 400)
 
-    groups_by_id = {group.id: group for group in db.query(Group).all()}
+    groups_by_id = {group.id: group for group in db.scalars(select(Group)).all()}
 
     if set(ordered_ids) != set(groups_by_id.keys()):
         raise ServiceError("ordered_ids must contain exactly all existing group ids", 400)
@@ -64,11 +68,13 @@ def get_group_detail(db: Session, group_id: int) -> GroupDetail:
     group = _require_group(db, group_id)
 
     today = date.today()
-    active_swimmer_count = (
-        db.query(Swimmer)
-        .filter(Swimmer.group_id == group.id)
-        .filter((Swimmer.membership_end.is_(None)) | (Swimmer.membership_end >= today))
-        .count()
+    active_swimmer_count = db.scalar(
+        select(func.count()).select_from(
+            select(Swimmer)
+            .where(Swimmer.group_id == group.id)
+            .where((Swimmer.membership_end.is_(None)) | (Swimmer.membership_end >= today))
+            .subquery()
+        )
     )
 
     return GroupDetail(
@@ -86,12 +92,9 @@ def get_group_detail(db: Session, group_id: int) -> GroupDetail:
 def get_group_swimmers(db: Session, group_id: int) -> list[SwimmerInGroup]:
     group = _require_group(db, group_id)
 
-    swimmers = (
-        db.query(Swimmer)
-        .filter(Swimmer.group_id == group.id)
-        .order_by(Swimmer.surname, Swimmer.name)
-        .all()
-    )
+    swimmers = db.scalars(
+        select(Swimmer).where(Swimmer.group_id == group.id).order_by(Swimmer.surname, Swimmer.name)
+    ).all()
 
     return [
         SwimmerInGroup(
@@ -107,10 +110,10 @@ def get_group_swimmers(db: Session, group_id: int) -> list[SwimmerInGroup]:
 
 
 def create_group(db: Session, create_data: CreateGroupRequest) -> GroupOut:
-    if db.query(Group).filter(Group.name == create_data.name).first():
+    if db.scalars(select(Group).where(Group.name == create_data.name)).first():
         raise ServiceError("Group with this name already exists", 400)
 
-    max_order = db.query(func.max(Group.display_order)).scalar()
+    max_order = db.scalar(select(func.max(Group.display_order)))
     next_order = 0 if max_order is None else max_order + 1
 
     new_group = Group(
@@ -130,7 +133,7 @@ def update_group(db: Session, group_id: int, update_data: UpdateGroupRequest) ->
     group = _require_group(db, group_id)
 
     if update_data.name and update_data.name != group.name:
-        if db.query(Group).filter(Group.name == update_data.name).first():
+        if db.scalars(select(Group).where(Group.name == update_data.name)).first():
             raise ServiceError("Group with this name already exists", 400)
         group.name = update_data.name
 
@@ -159,14 +162,16 @@ def delete_group(db: Session, group_id: int) -> None:
             400,
         )
 
-    if db.query(Training).filter(Training.group_id == group_id).first():
+    if db.scalars(select(Training).where(Training.group_id == group_id)).first():
         raise ServiceError("Skupinu s uloženými tréninky nelze smazat.", 409)
 
-    has_season_member = (
-        db.query(SeasonGroupMember).filter(SeasonGroupMember.group_id == group_id).first()
-    )
-    has_schedule = db.query(TrainingSchedule).filter(TrainingSchedule.group_id == group_id).first()
-    has_coach = db.query(CoachGroup).filter(CoachGroup.group_id == group_id).first()
+    has_season_member = db.scalars(
+        select(SeasonGroupMember).where(SeasonGroupMember.group_id == group_id)
+    ).first()
+    has_schedule = db.scalars(
+        select(TrainingSchedule).where(TrainingSchedule.group_id == group_id)
+    ).first()
+    has_coach = db.scalars(select(CoachGroup).where(CoachGroup.group_id == group_id)).first()
 
     if has_season_member or has_schedule or has_coach:
         raise ServiceError(
@@ -181,7 +186,7 @@ def delete_group(db: Session, group_id: int) -> None:
 def remove_swimmer_from_group(db: Session, group_id: int, swimmer_id: int) -> None:
     _require_group(db, group_id)
 
-    swimmer = db.query(Swimmer).filter(Swimmer.id == swimmer_id).first()
+    swimmer = db.scalars(select(Swimmer).where(Swimmer.id == swimmer_id)).first()
     if not swimmer:
         raise ServiceError("Swimmer not found", 404)
 

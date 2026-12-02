@@ -2,7 +2,6 @@
 Admin API endpoints for managing seasons and attendance configuration.
 """
 
-
 from fastapi import APIRouter
 
 from app.core.deps import AdminUser, DbSession

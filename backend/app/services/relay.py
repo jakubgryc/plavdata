@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.models import Course, Discipline, PersonalBest, Swimmer
+from sqlalchemy import select
 
 
 @dataclass
@@ -72,18 +73,15 @@ def calculate_best_freestyle_relay(swimmer_ids: list[int], db: Session) -> list[
     # This function was implemented with the help of Copilot
     # 1. FETCH ALL DATA ONCE
     # Get all relevant 50K freestyle PBs for these swimmers in one query
-    pbs = (
-        db.query(PersonalBest, Swimmer.name, Swimmer.surname)
+    pbs = db.execute(
+        select(PersonalBest, Swimmer.name, Swimmer.surname)
         .join(Discipline, PersonalBest.discipline_id == Discipline.id)
         .join(Swimmer, PersonalBest.swimmer_id == Swimmer.id)
         .join(Course, PersonalBest.course_id == Course.id)
-        .filter(
-            PersonalBest.swimmer_id.in_(swimmer_ids),
-            Discipline.code == "50 K",
-            Course.length == 25,
+        .where(
+            PersonalBest.swimmer_id.in_(swimmer_ids), Discipline.code == "50 K", Course.length == 25
         )
-        .all()
-    )
+    ).all()
 
     # 2. ORGANIZE DATA IN MEMORY
     # Structure: { swimmer_id: SwimmerInfo }
@@ -147,18 +145,17 @@ def calculate_best_medley_relay(swimmer_ids: list[int], db: Session) -> list[Rel
 
     # 1. FETCH ALL DATA ONCE
     # Get all relevant PBs for these swimmers in one query
-    pbs = (
-        db.query(PersonalBest, Discipline.code, Swimmer.name, Swimmer.surname)
+    pbs = db.execute(
+        select(PersonalBest, Discipline.code, Swimmer.name, Swimmer.surname)
         .join(Discipline, PersonalBest.discipline_id == Discipline.id)
         .join(Swimmer, PersonalBest.swimmer_id == Swimmer.id)
         .join(Course, PersonalBest.course_id == Course.id)
-        .filter(
+        .where(
             PersonalBest.swimmer_id.in_(swimmer_ids),
             Discipline.code.in_(stroke_codes),
             Course.length == 25,
         )
-        .all()
-    )
+    ).all()
 
     # 2. ORGANIZE DATA IN MEMORY
     # Structure: { swimmer_id: { "id": ..., "name": ..., "surname": ..., "times": {"50 Z": 30.5, ...} } }
@@ -250,18 +247,15 @@ def calculate_equal_relays(
         raise HTTPException(status_code=400, detail="Need at least 2 relays")
 
     # 1. FETCH ALL 50K FREESTYLE PBs IN ONE QUERY
-    pbs = (
-        db.query(PersonalBest, Swimmer.id, Swimmer.name, Swimmer.surname)
+    pbs = db.execute(
+        select(PersonalBest, Swimmer.id, Swimmer.name, Swimmer.surname)
         .join(Swimmer, PersonalBest.swimmer_id == Swimmer.id)
         .join(Discipline, PersonalBest.discipline_id == Discipline.id)
         .join(Course, PersonalBest.course_id == Course.id)
-        .filter(
-            PersonalBest.swimmer_id.in_(swimmer_ids),
-            Discipline.code == "50 K",
-            Course.length == 25,
+        .where(
+            PersonalBest.swimmer_id.in_(swimmer_ids), Discipline.code == "50 K", Course.length == 25
         )
-        .all()
-    )
+    ).all()
 
     if not pbs:
         raise HTTPException(status_code=400, detail="No swimmers have 50K freestyle PBs")

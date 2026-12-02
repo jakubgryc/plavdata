@@ -35,6 +35,7 @@ from app.schemas.yarmill import (
     SyncPlanRequest,
     SyncPlanResponse,
 )
+from sqlalchemy import select
 
 
 class YarmillSyncError(Exception):
@@ -65,15 +66,13 @@ def _effective_duration_minutes(db: Session, training: Training) -> int | None:
     if training.duration_minutes is not None:
         return training.duration_minutes
 
-    sched = (
-        db.query(TrainingSchedule)
-        .filter(
+    sched = db.scalars(
+        select(TrainingSchedule).where(
             TrainingSchedule.season_id == training.season_id,
             TrainingSchedule.group_id == training.group_id,
             TrainingSchedule.weekday == training.date.isoweekday(),
         )
-        .first()
-    )
+    ).first()
     if sched is None:
         return None
 
@@ -128,9 +127,9 @@ def _home_group_trains_that_day(db: Session, home_group_id: int | None, day: dat
     if home_group_id is None:
         return False
     return (
-        db.query(Training.id)
-        .filter(Training.group_id == home_group_id, Training.date == day)
-        .first()
+        db.execute(
+            select(Training.id).where(Training.group_id == home_group_id, Training.date == day)
+        ).first()
         is not None
     )
 
@@ -138,39 +137,34 @@ def _home_group_trains_that_day(db: Session, home_group_id: int | None, day: dat
 def _morning_listed_swimmer_ids(db: Session, day: date) -> set[int]:
     """Swimmer ids on ANY morning group's participant list for the given day."""
     morning_group_ids = [
-        gid for (gid,) in db.query(Group.id).filter(Group.is_morning_group.is_(True)).all()
+        gid for (gid,) in db.execute(select(Group.id).where(Group.is_morning_group.is_(True))).all()
     ]
     if not morning_group_ids:
         return set()
     training_ids = [
         tid
-        for (tid,) in db.query(Training.id)
-        .filter(
-            Training.group_id.in_(morning_group_ids),
-            Training.date == day,
-        )
-        .all()
+        for (tid,) in db.execute(
+            select(Training.id).where(
+                Training.group_id.in_(morning_group_ids), Training.date == day
+            )
+        ).all()
     ]
     if not training_ids:
         return set()
     return {
         sid
-        for (sid,) in db.query(Attendance.swimmer_id)
-        .filter(Attendance.training_id.in_(training_ids))
-        .all()
+        for (sid,) in db.execute(
+            select(Attendance.swimmer_id).where(Attendance.training_id.in_(training_ids))
+        ).all()
     }
 
 
 def _season_group_members(db: Session, season_id: int, group_id: int) -> list[Swimmer]:
-    return (
-        db.query(Swimmer)
+    return db.scalars(
+        select(Swimmer)
         .join(SeasonGroupMember, SeasonGroupMember.swimmer_id == Swimmer.id)
-        .filter(
-            SeasonGroupMember.season_id == season_id,
-            SeasonGroupMember.group_id == group_id,
-        )
-        .all()
-    )
+        .where(SeasonGroupMember.season_id == season_id, SeasonGroupMember.group_id == group_id)
+    ).all()
 
 
 def _sync_regular_plan(
@@ -252,11 +246,13 @@ def _sync_morning_plan(
     skipped = 0
     written = 0
     for training in trainings:
-        rows = db.query(Attendance).filter(Attendance.training_id == training.id).all()
+        rows = db.scalars(select(Attendance).where(Attendance.training_id == training.id)).all()
         if not rows:
             continue
         duration = _effective_duration_minutes(db, training)
-        swimmers = db.query(Swimmer).filter(Swimmer.id.in_([r.swimmer_id for r in rows])).all()
+        swimmers = db.scalars(
+            select(Swimmer).where(Swimmer.id.in_([r.swimmer_id for r in rows]))
+        ).all()
         for swimmer in swimmers:
             if swimmer.yarmill_user_id is None:
                 skipped += 1
@@ -299,7 +295,7 @@ def sync_plan(db: Session, payload: SyncPlanRequest) -> SyncPlanResponse:
     if payload.week_start.isoweekday() != 1:
         raise YarmillSyncError("week_start musí být pondělí.")
 
-    group = db.query(Group).filter(Group.id == payload.group_id).first()
+    group = db.scalars(select(Group).where(Group.id == payload.group_id)).first()
     if group is None:
         raise YarmillSyncError("Skupina nenalezena.", 404)
 
@@ -314,12 +310,11 @@ def sync_plan(db: Session, payload: SyncPlanRequest) -> SyncPlanResponse:
             raise YarmillSyncError("Vybrané dny nespadají do zadaného týdne.")
         days = selected
 
-    trainings = (
-        db.query(Training)
-        .filter(Training.group_id == group.id, Training.date.in_(days))
+    trainings = db.scalars(
+        select(Training)
+        .where(Training.group_id == group.id, Training.date.in_(days))
         .order_by(Training.date)
-        .all()
-    )
+    ).all()
     if not trainings:
         raise YarmillSyncError(
             "V tomto týdnu skupina nemá žádné uložené tréninky — nejprve vyplň docházku."
@@ -339,21 +334,23 @@ def _sync_regular_attendance(
     except those on a morning group's list that day; their morning value is
     owned by the morning sync (1/3), so this stays order-independent.
     """
-    training = (
-        db.query(Training).filter(Training.group_id == group.id, Training.date == day).first()
-    )
+    training = db.scalars(
+        select(Training).where(Training.group_id == group.id, Training.date == day)
+    ).first()
     if training is None:
         raise YarmillSyncError(
             "Na tento den nemá skupina uložený trénink — nejprve vyplň docházku."
         )
 
-    rows = db.query(Attendance).filter(Attendance.training_id == training.id).all()
+    rows = db.scalars(select(Attendance).where(Attendance.training_id == training.id)).all()
     if not rows:
         raise YarmillSyncError("Trénink nemá uloženou žádnou docházku.")
 
     swimmers_by_id = {
         s.id: s
-        for s in db.query(Swimmer).filter(Swimmer.id.in_([r.swimmer_id for r in rows])).all()
+        for s in db.scalars(
+            select(Swimmer).where(Swimmer.id.in_([r.swimmer_id for r in rows]))
+        ).all()
     }
 
     morning_listed = _morning_listed_swimmer_ids(db, day)
@@ -409,15 +406,12 @@ def _sync_morning_attendance(
     Idempotent regardless of which morning group triggered it.
     """
     morning_group_ids = [
-        gid for (gid,) in db.query(Group.id).filter(Group.is_morning_group.is_(True)).all()
+        gid for (gid,) in db.execute(select(Group.id).where(Group.is_morning_group.is_(True))).all()
     ]
     trainings = (
-        db.query(Training)
-        .filter(
-            Training.group_id.in_(morning_group_ids),
-            Training.date == day,
-        )
-        .all()
+        db.scalars(
+            select(Training).where(Training.group_id.in_(morning_group_ids), Training.date == day)
+        ).all()
         if morning_group_ids
         else []
     )
@@ -427,17 +421,16 @@ def _sync_morning_attendance(
     # Present wins on overlap between morning groups.
     present_map: dict[int, bool] = {}
     for training in trainings:
-        rows = db.query(Attendance).filter(Attendance.training_id == training.id).all()
+        rows = db.scalars(select(Attendance).where(Attendance.training_id == training.id)).all()
         for row in rows:
             present_map[row.swimmer_id] = present_map.get(row.swimmer_id, False) or (row.present)
 
-    season_swimmers = (
-        db.query(Swimmer)
+    season_swimmers = db.scalars(
+        select(Swimmer)
         .join(SeasonGroupMember, SeasonGroupMember.swimmer_id == Swimmer.id)
-        .filter(SeasonGroupMember.season_id == season_id)
+        .where(SeasonGroupMember.season_id == season_id)
         .distinct()
-        .all()
-    )
+    ).all()
 
     synced = 0
     skipped = 0
@@ -478,7 +471,7 @@ def sync_attendance(db: Session, payload: SyncAttendanceRequest) -> SyncAttendan
     """Sync one day's attendance to Yarmill (regular group or whole-club morning)."""
     client = _make_client(payload.yarmill_token)
 
-    group = db.query(Group).filter(Group.id == payload.group_id).first()
+    group = db.scalars(select(Group).where(Group.id == payload.group_id)).first()
     if group is None:
         raise YarmillSyncError("Skupina nenalezena.", 404)
 
@@ -498,7 +491,7 @@ def copy_attendance_to_reality(db: Session, payload: CopyRealityRequest) -> Copy
     if payload.week_start.isoweekday() != 1:
         raise YarmillSyncError("week_start musí být pondělí.")
 
-    group = db.query(Group).filter(Group.id == payload.group_id).first()
+    group = db.scalars(select(Group).where(Group.id == payload.group_id)).first()
     if group is None:
         raise YarmillSyncError("Skupina nenalezena.", 404)
     if not group.yarmill_group_id:

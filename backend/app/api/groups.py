@@ -2,7 +2,6 @@
 Admin API endpoints for managing groups.
 """
 
-
 from fastapi import APIRouter
 
 from app.core.deps import AdminUser, CurrentUser, DbSession

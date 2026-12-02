@@ -31,6 +31,7 @@ from app.schemas.attendance import (
 )
 from app.schemas.attendance_admin import SeasonOut
 from app.services.errors import ServiceError
+from sqlalchemy import delete, select
 
 _PRAGUE = ZoneInfo("Europe/Prague")
 
@@ -42,15 +43,13 @@ def prague_today() -> date:
 def _check_group_access(db: Session, season_id: int, group_id: int, user: User) -> None:
     if user.role == UserRole.ADMIN:
         return
-    row = (
-        db.query(CoachGroup)
-        .filter(
+    row = db.scalars(
+        select(CoachGroup).where(
             CoachGroup.season_id == season_id,
             CoachGroup.group_id == group_id,
             CoachGroup.user_id == user.id,
         )
-        .first()
-    )
+    ).first()
     if not row:
         raise ServiceError("K této skupině nemáš přístup.", 403)
 
@@ -59,38 +58,36 @@ def _accessible_group_ids(db: Session, season_id: int, user: User) -> set[int]:
     if user.role == UserRole.ADMIN:
         return {
             gid
-            for (gid,) in db.query(TrainingSchedule.group_id)
-            .filter(TrainingSchedule.season_id == season_id)
-            .distinct()
-            .all()
+            for (gid,) in db.execute(
+                select(TrainingSchedule.group_id)
+                .where(TrainingSchedule.season_id == season_id)
+                .distinct()
+            ).all()
         }
     return {
         gid
-        for (gid,) in db.query(CoachGroup.group_id)
-        .filter(
-            CoachGroup.season_id == season_id,
-            CoachGroup.user_id == user.id,
-        )
-        .all()
+        for (gid,) in db.execute(
+            select(CoachGroup.group_id).where(
+                CoachGroup.season_id == season_id, CoachGroup.user_id == user.id
+            )
+        ).all()
     }
 
 
 def _get_group_swimmers(db: Session, season_id: int, group_id: int) -> list[Swimmer]:
-    return (
-        db.query(Swimmer)
+    return db.scalars(
+        select(Swimmer)
         .join(SeasonGroupMember, SeasonGroupMember.swimmer_id == Swimmer.id)
-        .filter(
-            SeasonGroupMember.season_id == season_id,
-            SeasonGroupMember.group_id == group_id,
-        )
+        .where(SeasonGroupMember.season_id == season_id, SeasonGroupMember.group_id == group_id)
         .order_by(Swimmer.surname, Swimmer.name)
-        .all()
-    )
+    ).all()
 
 
 def _build_training_out(db: Session, training: Training) -> TrainingOut:
-    saved_by_user = db.query(User).filter(User.id == training.saved_by).first()
-    attendance_rows = db.query(Attendance).filter(Attendance.training_id == training.id).all()
+    saved_by_user = db.scalars(select(User).where(User.id == training.saved_by)).first()
+    attendance_rows = db.scalars(
+        select(Attendance).where(Attendance.training_id == training.id)
+    ).all()
     return TrainingOut(
         total_meters=training.total_meters,
         drill_meters=training.drill_meters,
@@ -109,15 +106,13 @@ def _build_day_out(db: Session, day: date, season: Season | None, group_id: int)
     if season is None:
         return DayOut(date=day, is_training_day=False, schedule=None, swimmers=[], training=None)
 
-    sched = (
-        db.query(TrainingSchedule)
-        .filter(
+    sched = db.scalars(
+        select(TrainingSchedule).where(
             TrainingSchedule.season_id == season.id,
             TrainingSchedule.group_id == group_id,
             TrainingSchedule.weekday == day.isoweekday(),
         )
-        .first()
-    )
+    ).first()
     schedule_slot = (
         ScheduleSlot(weekday=sched.weekday, start_time=sched.start_time, end_time=sched.end_time)
         if sched
@@ -127,7 +122,9 @@ def _build_day_out(db: Session, day: date, season: Season | None, group_id: int)
     swimmers = _get_group_swimmers(db, season.id, group_id)
     swimmer_briefs = [SwimmerBrief(id=s.id, name=s.name, surname=s.surname) for s in swimmers]
 
-    training = db.query(Training).filter(Training.group_id == group_id, Training.date == day).first()
+    training = db.scalars(
+        select(Training).where(Training.group_id == group_id, Training.date == day)
+    ).first()
     training_out = _build_training_out(db, training) if training else None
 
     return DayOut(
@@ -152,19 +149,17 @@ def get_context(db: Session, user: User, day: date | None) -> ContextOut:
     if not group_ids:
         return ContextOut(season=SeasonOut.model_validate(season), groups=[])
 
-    groups = db.query(Group).filter(Group.id.in_(group_ids)).order_by(Group.display_order).all()
+    groups = db.scalars(
+        select(Group).where(Group.id.in_(group_ids)).order_by(Group.display_order)
+    ).all()
 
     context_groups: list[ContextGroup] = []
     for g in groups:
-        sched_rows = (
-            db.query(TrainingSchedule)
-            .filter(
-                TrainingSchedule.season_id == season.id,
-                TrainingSchedule.group_id == g.id,
-            )
+        sched_rows = db.scalars(
+            select(TrainingSchedule)
+            .where(TrainingSchedule.season_id == season.id, TrainingSchedule.group_id == g.id)
             .order_by(TrainingSchedule.weekday)
-            .all()
-        )
+        ).all()
         schedule = [
             ScheduleSlot(weekday=s.weekday, start_time=s.start_time, end_time=s.end_time)
             for s in sched_rows
@@ -195,24 +190,17 @@ def save_day(db: Session, user: User, payload: SaveDayIn) -> DayOut:
     if payload.duration_minutes is not None and not (1 <= payload.duration_minutes <= 600):
         raise ServiceError("Délka tréninku musí být mezi 1 a 600 minutami.", 422)
 
-    existing_training = (
-        db.query(Training)
-        .filter(
-            Training.group_id == payload.group_id,
-            Training.date == payload.date,
-        )
-        .first()
-    )
+    existing_training = db.scalars(
+        select(Training).where(Training.group_id == payload.group_id, Training.date == payload.date)
+    ).first()
     if existing_training is None:
-        sched = (
-            db.query(TrainingSchedule)
-            .filter(
+        sched = db.scalars(
+            select(TrainingSchedule).where(
                 TrainingSchedule.season_id == season.id,
                 TrainingSchedule.group_id == payload.group_id,
                 TrainingSchedule.weekday == payload.date.isoweekday(),
             )
-            .first()
-        )
+        ).first()
         if sched is None:
             raise ServiceError("Tento den nemá skupina trénink dle rozvrhu.", 422)
 
@@ -226,12 +214,12 @@ def save_day(db: Session, user: User, payload: SaveDayIn) -> DayOut:
 
     valid_ids = {
         sid
-        for (sid,) in db.query(SeasonGroupMember.swimmer_id)
-        .filter(
-            SeasonGroupMember.season_id == season.id,
-            SeasonGroupMember.group_id == payload.group_id,
-        )
-        .all()
+        for (sid,) in db.execute(
+            select(SeasonGroupMember.swimmer_id).where(
+                SeasonGroupMember.season_id == season.id,
+                SeasonGroupMember.group_id == payload.group_id,
+            )
+        ).all()
     }
     for sid in swimmer_ids:
         if sid not in valid_ids:
@@ -263,8 +251,10 @@ def save_day(db: Session, user: User, payload: SaveDayIn) -> DayOut:
 
     db.flush()
 
-    db.query(Attendance).filter(Attendance.training_id == training.id).delete(
-        synchronize_session=False
+    db.execute(
+        delete(Attendance)
+        .where(Attendance.training_id == training.id)
+        .execution_options(synchronize_session=False)
     )
     for entry in payload.attendance:
         db.add(
@@ -294,19 +284,18 @@ def get_import_sources(
 
     training_group_ids = {
         gid
-        for (gid,) in db.query(Training.group_id)
-        .filter(
-            Training.date == day,
-            Training.group_id.in_(accessible_group_ids),
-        )
-        .all()
+        for (gid,) in db.execute(
+            select(Training.group_id).where(
+                Training.date == day, Training.group_id.in_(accessible_group_ids)
+            )
+        ).all()
     }
     if not training_group_ids:
         return []
 
-    groups = (
-        db.query(Group).filter(Group.id.in_(training_group_ids)).order_by(Group.display_order).all()
-    )
+    groups = db.scalars(
+        select(Group).where(Group.id.in_(training_group_ids)).order_by(Group.display_order)
+    ).all()
     return [ImportSource(group_id=g.id, display_name_cs=g.display_name_cs) for g in groups]
 
 
@@ -359,29 +348,29 @@ def get_week(db: Session, user: User, group_id: int, week_start: date) -> WeekOu
             _check_group_access(db, day_season.id, group_id, user)
             checked_season_ids.add(day_season.id)
 
-        sched = (
-            db.query(TrainingSchedule)
-            .filter(
+        sched = db.scalars(
+            select(TrainingSchedule).where(
                 TrainingSchedule.season_id == day_season.id,
                 TrainingSchedule.group_id == group_id,
                 TrainingSchedule.weekday == day.isoweekday(),
             )
-            .first()
-        )
+        ).first()
         schedule_slot = (
-            ScheduleSlot(weekday=sched.weekday, start_time=sched.start_time, end_time=sched.end_time)
+            ScheduleSlot(
+                weekday=sched.weekday, start_time=sched.start_time, end_time=sched.end_time
+            )
             if sched
             else None
         )
 
-        training = (
-            db.query(Training).filter(Training.group_id == group_id, Training.date == day).first()
-        )
+        training = db.scalars(
+            select(Training).where(Training.group_id == group_id, Training.date == day)
+        ).first()
         if training is not None:
-            saved_by_user = db.query(User).filter(User.id == training.saved_by).first()
-            attendance_rows = (
-                db.query(Attendance).filter(Attendance.training_id == training.id).all()
-            )
+            saved_by_user = db.scalars(select(User).where(User.id == training.saved_by)).first()
+            attendance_rows = db.scalars(
+                select(Attendance).where(Attendance.training_id == training.id)
+            ).all()
             days.append(
                 WeekDayOut(
                     date=day,

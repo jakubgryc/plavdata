@@ -9,6 +9,7 @@ from app.integrations.csps.urls import COMPETITION_TAGS_API_URL, COMPETITIONS_RE
 from app.models import CompetitionTag
 from app.integrations.csps.config import HEADERS
 from app.core.logging import configure_cli_logging
+from sqlalchemy import select
 
 logger = logging.getLogger(__name__)
 
@@ -52,11 +53,11 @@ def sync_competition_tags(create_tables: bool = False):
 
         for tag_data in tags_data:
             # Check if tag already exists
-            tag = (
-                db.query(CompetitionTag)
-                .filter(CompetitionTag.csps_competition_tag_id == tag_data["competitionTagId"])
-                .first()
-            )
+            tag = db.scalars(
+                select(CompetitionTag).where(
+                    CompetitionTag.csps_competition_tag_id == tag_data["competitionTagId"]
+                )
+            ).first()
 
             if not tag:
                 # Create new tag

@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.db import SessionLocal
 from app.models import Result
 from app.core.logging import configure_cli_logging
+from sqlalchemy import select
 
 logger = logging.getLogger(__name__)
 
@@ -17,11 +18,11 @@ FIRST_TIME_SENTINEL_MS = 4_500_000
 def calculate_improvements():
     db: Session = SessionLocal()
     try:
-        results = (
-            db.query(Result)
-            .order_by(Result.swimmer_id, Result.discipline_id, Result.course_id, Result.date)
-            .all()
-        )
+        results = db.scalars(
+            select(Result).order_by(
+                Result.swimmer_id, Result.discipline_id, Result.course_id, Result.date
+            )
+        ).all()
 
         grouped_results = defaultdict(list)
         for result in results:

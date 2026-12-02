@@ -7,10 +7,16 @@ import re
 from datetime import timedelta
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, select
 
 from app.api.limiter import limiter
-from app.auth import ACCESS_TOKEN_EXPIRE_MINUTES, authenticate_user, create_access_token, get_password_hash, verify_password
+from app.auth import (
+    ACCESS_TOKEN_EXPIRE_MINUTES,
+    authenticate_user,
+    create_access_token,
+    get_password_hash,
+    verify_password,
+)
 from app.core.config import get_settings
 from app.core.deps import CurrentUser, DbSession
 from app.models import User, UserRole
@@ -39,17 +45,15 @@ def login(login_data: LoginRequest, request: Request, db: DbSession):
     if not user:
         # Check if the account exists but is pending approval (inactive),
         # and the submitted password is correct — only then reveal the pending state.
-        pending_user = (
-            db.query(User)
-            .filter(
+        pending_user = db.scalars(
+            select(User).where(
                 or_(
                     User.username == login_data.username,
                     User.email == login_data.username,
                 ),
                 User.is_active,
             )
-            .first()
-        )
+        ).first()
         if pending_user and verify_password(login_data.password, pending_user.hashed_password):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -104,9 +108,9 @@ def register(data: RegisterRequest, request: Request, db: DbSession):
         )
 
     # Check if username is taken (case-insensitive exact match; avoid ilike wildcards)
-    existing_username = (
-        db.query(User).filter(func.lower(User.username) == data.username.lower()).first()
-    )
+    existing_username = db.scalars(
+        select(User).where(func.lower(User.username) == data.username.lower())
+    ).first()
     if existing_username:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -114,7 +118,9 @@ def register(data: RegisterRequest, request: Request, db: DbSession):
         )
 
     # Check if email already exists (case-insensitive) - anti-enumeration
-    existing_email = db.query(User).filter(func.lower(User.email) == data.email.lower()).first()
+    existing_email = db.scalars(
+        select(User).where(func.lower(User.email) == data.email.lower())
+    ).first()
     if existing_email:
         return {"message": "Pokud je adresa volná, poslali jsme ti heslo na e-mail."}
 
@@ -162,8 +168,7 @@ def register(data: RegisterRequest, request: Request, db: DbSession):
         )
         for addr in [a.strip() for a in admin_notify.split(",") if a.strip()]:
             try:
-                send_email(addr, "plavdata: nová registrace trenéra", notify_body
-                )
+                send_email(addr, "plavdata: nová registrace trenéra", notify_body)
             except Exception:
                 logger.exception("Failed to send admin registration notification to %s", addr)
 
@@ -202,9 +207,7 @@ def change_password(
 
 @router.post("/auth/forgot-password")
 @limiter.limit("5/hour")
-def forgot_password(
-    data: ForgotPasswordRequest, request: Request, db: DbSession
-):
+def forgot_password(data: ForgotPasswordRequest, request: Request, db: DbSession):
     """
     Reset password by email. Always returns the same generic response
     to prevent email enumeration.
@@ -212,7 +215,7 @@ def forgot_password(
     generic_message = {"message": "Pokud je e-mail registrován, poslali jsme ti nové heslo."}
 
     # Look up user by email (case-insensitive)
-    user = db.query(User).filter(func.lower(User.email) == data.email.lower()).first()
+    user = db.scalars(select(User).where(func.lower(User.email) == data.email.lower())).first()
     if not user:
         return generic_message
 

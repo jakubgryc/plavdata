@@ -34,7 +34,7 @@ from app.models import (
 
 
 def get_swimmer_basic_info(db: Session, swimmer_id: int) -> SwimmerBasicInfo | None:
-    swimmer = db.query(Swimmer).filter(Swimmer.id == swimmer_id).first()
+    swimmer = db.scalars(select(Swimmer).where(Swimmer.id == swimmer_id)).first()
     if not swimmer:
         return None
 
@@ -54,59 +54,65 @@ def get_swimmer_stats(db: Session, swimmer_id: int) -> SwimmerStats:
     current_year = date.today().year
 
     total_starts = (
-        db.query(func.count(Result.id))
-        .filter(Result.swimmer_id == swimmer_id)
-        .filter(Result.split_time.is_(False))
-        .filter(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
-        .scalar()
+        db.scalar(
+            select(func.count(Result.id))
+            .where(Result.swimmer_id == swimmer_id)
+            .where(Result.split_time.is_(False))
+            .where(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
+        )
         or 0
     )
 
     year_starts = (
-        db.query(func.count(Result.id))
-        .filter(Result.swimmer_id == swimmer_id)
-        .filter(extract("year", Result.date) == current_year)
-        .filter(Result.split_time.is_(False))
-        .filter(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
-        .scalar()
+        db.scalar(
+            select(func.count(Result.id))
+            .where(Result.swimmer_id == swimmer_id)
+            .where(extract("year", Result.date) == current_year)
+            .where(Result.split_time.is_(False))
+            .where(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
+        )
         or 0
     )
 
     total_competitions = (
-        db.query(func.count(func.distinct(Result.competition_id)))
-        .filter(Result.swimmer_id == swimmer_id)
-        .filter(Result.competition_id.isnot(None))
-        .filter(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
-        .scalar()
+        db.scalar(
+            select(func.count(func.distinct(Result.competition_id)))
+            .where(Result.swimmer_id == swimmer_id)
+            .where(Result.competition_id.isnot(None))
+            .where(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
+        )
         or 0
     )
 
     year_competitions = (
-        db.query(func.count(func.distinct(Result.competition_id)))
-        .filter(Result.swimmer_id == swimmer_id)
-        .filter(extract("year", Result.date) == current_year)
-        .filter(Result.competition_id.isnot(None))
-        .filter(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
-        .scalar()
+        db.scalar(
+            select(func.count(func.distinct(Result.competition_id)))
+            .where(Result.swimmer_id == swimmer_id)
+            .where(extract("year", Result.date) == current_year)
+            .where(Result.competition_id.isnot(None))
+            .where(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
+        )
         or 0
     )
 
     year_pbs = (
-        db.query(func.count(Result.id))
-        .filter(Result.swimmer_id == swimmer_id)
-        .filter(extract("year", Result.date) == current_year)
-        .filter(Result.improvement.is_(True))
-        .filter(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
-        .scalar()
+        db.scalar(
+            select(func.count(Result.id))
+            .where(Result.swimmer_id == swimmer_id)
+            .where(extract("year", Result.date) == current_year)
+            .where(Result.improvement.is_(True))
+            .where(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
+        )
         or 0
     )
 
     club_records_count = (
-        db.query(func.count(ClubRecord.id))
-        .join(Result, ClubRecord.result_id == Result.id)
-        .filter(Result.swimmer_id == swimmer_id)
-        .filter(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
-        .scalar()
+        db.scalar(
+            select(func.count(ClubRecord.id))
+            .join(Result, ClubRecord.result_id == Result.id)
+            .where(Result.swimmer_id == swimmer_id)
+            .where(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
+        )
         or 0
     )
 
@@ -163,26 +169,22 @@ def get_swimmer_top_results(db: Session, swimmer_id: int, limit: int = 3) -> lis
 
 def get_swimmer_starts_by_year(db: Session, swimmer_id: int) -> list[StartsByYear]:
     """Get number of starts per year for the swimmer."""
-    results = (
-        db.query(
-            extract("year", Result.date).label("year"),
-            func.count(Result.id).label("starts"),
-        )
-        .filter(Result.swimmer_id == swimmer_id)
-        .filter(Result.split_time.is_(False))
-        .filter(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
+    results = db.execute(
+        select(extract("year", Result.date).label("year"), func.count(Result.id).label("starts"))
+        .where(Result.swimmer_id == swimmer_id)
+        .where(Result.split_time.is_(False))
+        .where(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
         .group_by(extract("year", Result.date))
         .order_by(extract("year", Result.date))
-        .all()
-    )
+    ).all()
 
     return [StartsByYear(year=int(row.year), starts=row.starts) for row in results]
 
 
 def get_swimmer_competitions(db: Session, swimmer_id: int) -> list[CompetitionDetail]:
     """Get detailed information about competitions the swimmer attended with individual results."""
-    results_data = (
-        db.query(
+    results_data = db.execute(
+        select(
             Competition.title.label("comp_name"),
             Competition.start_date,
             Competition.location,
@@ -199,13 +201,12 @@ def get_swimmer_competitions(db: Session, swimmer_id: int) -> list[CompetitionDe
         )
         .join(Competition, Result.competition_id == Competition.id)
         .join(Discipline, Result.discipline_id == Discipline.id)
-        .filter(Result.swimmer_id == swimmer_id)
-        .filter(Result.split_time.is_(False))
-        .filter(Result.competition_id.isnot(None))
-        .filter(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
+        .where(Result.swimmer_id == swimmer_id)
+        .where(Result.split_time.is_(False))
+        .where(Result.competition_id.isnot(None))
+        .where(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
         .order_by(Competition.start_date.desc())
-        .all()
-    )
+    ).all()
 
     club_record_ids = fetch_club_record_ids(db, [row.result_id for row in results_data])
 
@@ -242,8 +243,8 @@ def get_swimmer_personal_bests(db: Session, swimmer_id: int) -> PersonalBestsByC
     """Get swimmer's personal bests grouped by course length (25m and 50m)."""
 
     def get_pbs_for_course(course_id: int):
-        return (
-            db.query(
+        return db.execute(
+            select(
                 Discipline.title.label("discipline"),
                 Discipline.code.label("code"),
                 PersonalBest.time,
@@ -254,10 +255,9 @@ def get_swimmer_personal_bests(db: Session, swimmer_id: int) -> PersonalBestsByC
                 PersonalBest.relay_part,
             )
             .join(Discipline, PersonalBest.discipline_id == Discipline.id)
-            .filter(PersonalBest.swimmer_id == swimmer_id)
-            .filter(PersonalBest.course_id == course_id)
-            .all()
-        )
+            .where(PersonalBest.swimmer_id == swimmer_id)
+            .where(PersonalBest.course_id == course_id)
+        ).all()
 
     pbs_25m = get_pbs_for_course(1)  # 25m course
     pbs_50m = get_pbs_for_course(2)  # 50m course
@@ -282,16 +282,15 @@ def get_swimmer_personal_bests(db: Session, swimmer_id: int) -> PersonalBestsByC
 
 def get_swimmer_starts_by_stroke(db: Session, swimmer_id: int) -> StartsByStroke:
     """Get total number of starts by stroke type for a swimmer."""
-    results = (
-        db.query(Discipline.code, func.count(Result.id).label("starts"))
+    results = db.execute(
+        select(Discipline.code, func.count(Result.id).label("starts"))
         .join(Discipline, Result.discipline_id == Discipline.id)
-        .filter(Result.swimmer_id == swimmer_id)
-        .filter(Result.split_time.is_(False))
-        .filter(Result.relay_part.is_(False))
-        .filter(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
+        .where(Result.swimmer_id == swimmer_id)
+        .where(Result.split_time.is_(False))
+        .where(Result.relay_part.is_(False))
+        .where(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
         .group_by(Discipline.code)
-        .all()
-    )
+    ).all()
 
     stroke_counts = defaultdict(int)
 
@@ -314,21 +313,20 @@ def get_swimmer_quarterly_improvements(db: Session, swimmer_id: int) -> list[Qua
     quarter_expr = func.extract("quarter", Result.date)
     year_expr = func.extract("year", Result.date)
 
-    results = (
-        db.query(
+    results = db.execute(
+        select(
             year_expr.label("year"),
             func.cast(quarter_expr, Integer).label("quarter"),
             func.count(Result.id).label("total_starts"),
             func.sum(case((Result.improvement.is_(True), 1), else_=0)).label("improvements"),
         )
-        .filter(Result.swimmer_id == swimmer_id)
-        .filter(Result.split_time.is_(False))
-        .filter(Result.relay_part.is_(False))
-        .filter(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
+        .where(Result.swimmer_id == swimmer_id)
+        .where(Result.split_time.is_(False))
+        .where(Result.relay_part.is_(False))
+        .where(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
         .group_by(year_expr, quarter_expr)
         .order_by(year_expr, quarter_expr)
-        .all()
-    )
+    ).all()
 
     quarterly_data = []
     for row in results:
@@ -359,8 +357,8 @@ def get_swimmer_club_records(db: Session, swimmer_id: int) -> list[SwimmerClubRe
     entry carrying all its categories (same shape as the home page's
     recent club records).
     """
-    rows = (
-        db.query(
+    rows = db.execute(
+        select(
             Result.id.label("result_id"),
             Course.length.label("course_length"),
             Discipline.code.label("discipline_code"),
@@ -376,11 +374,10 @@ def get_swimmer_club_records(db: Session, swimmer_id: int) -> list[SwimmerClubRe
         .join(ClubRecord.age_category)
         .join(Result.discipline)
         .join(Result.course)
-        .filter(Result.swimmer_id == swimmer_id)
-        .filter(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
+        .where(Result.swimmer_id == swimmer_id)
+        .where(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
         .order_by(AgeCategory.max_age)
-        .all()
-    )
+    ).all()
 
     grouped = {}
     for row in rows:
@@ -440,15 +437,15 @@ def get_swimmer_record_chances(db: Session, swimmer_id: int) -> list[RecordChanc
 
     Returns None if the swimmer does not exist.
     """
-    swimmer = db.query(Swimmer).filter(Swimmer.id == swimmer_id).first()
+    swimmer = db.scalars(select(Swimmer).where(Swimmer.id == swimmer_id)).first()
     if not swimmer:
         return None
 
     current_year = date.today().year
     swimmer_age = current_year - swimmer.birth_year if swimmer.birth_year else None
 
-    record_rows = (
-        db.query(
+    record_rows = db.execute(
+        select(
             Course.length.label("course_length"),
             Discipline.id.label("discipline_id"),
             Discipline.code.label("discipline_code"),
@@ -465,30 +462,27 @@ def get_swimmer_record_chances(db: Session, swimmer_id: int) -> list[RecordChanc
         .join(Result.discipline)
         .join(Result.course)
         .join(Result.swimmer)
-        # only records of the swimmer's own sex are relevant targets
-        .filter(Swimmer.sex == swimmer.sex)
-        .all()
-    )
+        .where(Swimmer.sex == swimmer.sex)
+    ).all()
 
     # Swimmer's times per (discipline, course) with the age at each result —
     # a category record can only be attacked with a time swum at an age
     # within that category's limit (same filters as record eligibility)
-    result_rows = (
-        db.query(
+    result_rows = db.execute(
+        select(
             Result.discipline_id.label("discipline_id"),
             Course.length.label("course_length"),
             Result.time.label("time"),
             Result.age_at_result.label("age_at_result"),
         )
         .join(Result.course)
-        .filter(
+        .where(
             Result.swimmer_id == swimmer_id,
             Result.time < DNF_THRESHOLD,
             Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS),
             Result.age_at_result.isnot(None),
         )
-        .all()
-    )
+    ).all()
 
     times_by_key: dict = {}
     for row in result_rows:

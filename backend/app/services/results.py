@@ -1,4 +1,4 @@
-from sqlalchemy import Integer, cast, desc, func
+from sqlalchemy import Integer, cast, desc, func, select
 from sqlalchemy.orm import Session
 
 from app.constants import DNF_THRESHOLD, EXCLUDED_COMPETITION_LOCATIONS
@@ -27,18 +27,18 @@ def get_record_progression(
     date, results are ordered by id (insertion order) — ČSPS provides no
     finer chronological signal.
     """
-    category = db.query(AgeCategory).filter(AgeCategory.code == age_category_code).first()
+    category = db.scalars(select(AgeCategory).where(AgeCategory.code == age_category_code)).first()
     if category is None:
         return None
 
     db_discipline_code = to_db_code(discipline_code)
 
-    rows = (
-        db.query(Result, Swimmer)
+    rows = db.execute(
+        select(Result, Swimmer)
         .join(Result.swimmer)
         .join(Result.discipline)
         .join(Result.course)
-        .filter(
+        .where(
             Discipline.code == db_discipline_code,
             Course.length == course_length,
             Swimmer.sex == sex,
@@ -47,8 +47,7 @@ def get_record_progression(
             Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS),
         )
         .order_by(Result.date, Result.id)
-        .all()
-    )
+    ).all()
 
     steps = []
     best_time = None
@@ -80,8 +79,8 @@ def get_record_holders(db: Session):
     record_count_25 = func.count(ClubRecord.id).filter(Course.length == 25).label("record_count_25")
     record_count_50 = func.count(ClubRecord.id).filter(Course.length == 50).label("record_count_50")
 
-    return (
-        db.query(
+    return db.execute(
+        select(
             Swimmer.id.label("swimmer_id"),
             Swimmer.name,
             Swimmer.surname,
@@ -96,8 +95,7 @@ def get_record_holders(db: Session):
         .join(Result.course)
         .group_by(Swimmer.id, Swimmer.name, Swimmer.surname, Swimmer.sex)
         .order_by(desc(record_count), Swimmer.surname)
-        .all()
-    )
+    ).all()
 
 
 def get_club_records(db: Session, course_length: int):
@@ -109,8 +107,8 @@ def get_club_records(db: Session, course_length: int):
 
     discipline_code = display_code_expression(Discipline.code)
 
-    query = (
-        db.query(
+    query = db.execute(
+        select(
             discipline_code.label("discipline_code"),
             AgeCategory.code.label("age_category"),
             Swimmer.id.label("swimmer_id"),
@@ -131,8 +129,7 @@ def get_club_records(db: Session, course_length: int):
         .join(Swimmer, Result.swimmer_id == Swimmer.id)
         .join(Discipline, Result.discipline_id == Discipline.id)
         .join(Course, Result.course_id == Course.id)
-        .filter(Course.length == course_length)
-        .all()
-    )
+        .where(Course.length == course_length)
+    ).all()
 
     return query

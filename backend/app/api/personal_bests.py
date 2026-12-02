@@ -1,7 +1,7 @@
 from collections import defaultdict
 
 from fastapi import APIRouter, HTTPException, Query
-from sqlalchemy import case
+from sqlalchemy import case, select
 from sqlalchemy.orm import contains_eager, joinedload
 
 from app.constants import DISCIPLINE_ORDER
@@ -40,7 +40,7 @@ def get_personal_bests(payload: PersonalBestFilter, db: DbSession):
     discipline_ids = payload.discipline_ids
     course = payload.course
 
-    query = db.query(PersonalBest).options(
+    query = select(PersonalBest).options(
         joinedload(PersonalBest.swimmer).joinedload(Swimmer.group_rel),
         joinedload(PersonalBest.discipline),
         joinedload(PersonalBest.course),
@@ -64,7 +64,7 @@ def get_personal_bests(payload: PersonalBestFilter, db: DbSession):
     if course:
         query = query.filter(Course.length == course)
 
-    personal_bests = query.all()
+    personal_bests = db.scalars(query).all()
 
     return [PersonalBestOut.with_ages(pb) for pb in personal_bests]
 
@@ -75,14 +75,13 @@ def get_personal_bests_groups(db: DbSession):
     Get groups that have at least one swimmer visible in the personal bests view.
     Used to render the group tabs on the personal bests page.
     """
-    groups = (
-        db.query(Group)
+    groups = db.scalars(
+        select(Group)
         .join(Swimmer, Swimmer.group_id == Group.id)
-        .filter(Swimmer.show_in_personal_bests.is_(True))
+        .where(Swimmer.show_in_personal_bests.is_(True))
         .distinct()
         .order_by(Group.display_order, Group.name)
-        .all()
-    )
+    ).all()
     return groups
 
 
@@ -96,35 +95,33 @@ def get_personal_bests_by_group(
     Get personal bests for a specific group.
     Only swimmers enabled for the personal bests view are included.
     """
-    group = db.query(Group).filter(Group.id == group_id).first()
+    group = db.scalars(select(Group).where(Group.id == group_id)).first()
     if not group:
         raise HTTPException(status_code=404, detail="Group not found")
 
-    swimmers_in_group = (
-        db.query(Swimmer)
-        .filter(Swimmer.group_id == group_id)
-        .filter(Swimmer.show_in_personal_bests.is_(True))
+    swimmers_in_group = db.scalars(
+        select(Swimmer)
+        .where(Swimmer.group_id == group_id)
+        .where(Swimmer.show_in_personal_bests.is_(True))
         .order_by(Swimmer.surname.asc(), Swimmer.name.asc())
         .options(joinedload(Swimmer.group_rel))
-        .all()
-    )
+    ).all()
 
-    pbs = (
-        db.query(PersonalBest)
+    pbs = db.scalars(
+        select(PersonalBest)
         .join(PersonalBest.swimmer)
         .join(PersonalBest.discipline)
         .join(PersonalBest.course)
-        .filter(Swimmer.group_id == group_id)
-        .filter(Swimmer.show_in_personal_bests.is_(True))
-        .filter(Course.length == course)
+        .where(Swimmer.group_id == group_id)
+        .where(Swimmer.show_in_personal_bests.is_(True))
+        .where(Course.length == course)
         .options(
             contains_eager(PersonalBest.swimmer).joinedload(Swimmer.group_rel),
             contains_eager(PersonalBest.discipline),
             contains_eager(PersonalBest.course),
         )
         .order_by(Swimmer.surname.asc(), Swimmer.name, discipline_case().asc())
-        .all()
-    )
+    ).all()
 
     pbs_with_ages = [PersonalBestOut.with_ages(pb) for pb in pbs]
 
@@ -165,38 +162,35 @@ def get_personal_bests_by_swimmer(swimmer_id: int, db: DbSession):
     """
     Get personal bests for a specific swimmer.
     """
-    swimmer = db.query(Swimmer).filter(Swimmer.id == swimmer_id).first()
+    swimmer = db.scalars(select(Swimmer).where(Swimmer.id == swimmer_id)).first()
     if not swimmer:
         raise HTTPException(status_code=404, detail="Swimmer not found")
 
-    personal_bests = db.query(PersonalBest).filter(PersonalBest.swimmer_id == swimmer_id).all()
+    personal_bests = db.scalars(
+        select(PersonalBest).where(PersonalBest.swimmer_id == swimmer_id)
+    ).all()
 
     return personal_bests
 
 
 @router.get("/swimmer/{swimmer_id}/discipline/{discipline_id}")
-def get_personal_best_by_discipline(
-    swimmer_id: int, discipline_id: int, db: DbSession
-):
+def get_personal_best_by_discipline(swimmer_id: int, discipline_id: int, db: DbSession):
     """
     Get personal best for a specific swimmer and discipline.
     """
-    swimmer = db.query(Swimmer).filter(Swimmer.id == swimmer_id).first()
+    swimmer = db.scalars(select(Swimmer).where(Swimmer.id == swimmer_id)).first()
     if not swimmer:
         raise HTTPException(status_code=404, detail="Swimmer not found")
 
-    discipline = db.query(Discipline).filter(Discipline.id == discipline_id).first()
+    discipline = db.scalars(select(Discipline).where(Discipline.id == discipline_id)).first()
     if not discipline:
         raise HTTPException(status_code=404, detail="Discipline not found")
 
-    personal_best = (
-        db.query(PersonalBest)
-        .filter(
-            PersonalBest.swimmer_id == swimmer_id,
-            PersonalBest.discipline_id == discipline_id,
+    personal_best = db.scalars(
+        select(PersonalBest).where(
+            PersonalBest.swimmer_id == swimmer_id, PersonalBest.discipline_id == discipline_id
         )
-        .first()
-    )
+    ).first()
 
     if not personal_best:
         raise HTTPException(status_code=404, detail="Personal best not found")
@@ -211,29 +205,28 @@ def get_personal_best_by_discipline_and_course(
     """
     Get personal best for a specific swimmer, discipline, and course.
     """
-    swimmer = db.query(Swimmer).filter(Swimmer.id == swimmer_id).first()
+    swimmer = db.scalars(select(Swimmer).where(Swimmer.id == swimmer_id)).first()
     if not swimmer:
         raise HTTPException(status_code=404, detail="Swimmer not found")
 
-    discipline = db.query(Discipline).filter(Discipline.id == discipline_id).first()
+    discipline = db.scalars(select(Discipline).where(Discipline.id == discipline_id)).first()
     if not discipline:
         raise HTTPException(status_code=404, detail="Discipline not found")
 
     if course not in [25, 50]:
         raise HTTPException(status_code=400, detail="Invalid course. Must be 25 or 50.")
 
-    personal_best = (
-        db.query(PersonalBest)
+    personal_best = db.scalars(
+        select(PersonalBest)
         .join(Swimmer)
         .join(Discipline)
         .join(Course)
-        .filter(
+        .where(
             PersonalBest.swimmer_id == swimmer_id,
             PersonalBest.discipline_id == discipline_id,
             Course.length == course,
         )
-        .first()
-    )
+    ).first()
     if not personal_best:
         raise HTTPException(status_code=404, detail="Personal best not found")
 

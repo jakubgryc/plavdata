@@ -1,4 +1,4 @@
-from sqlalchemy import func
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.constants import EXCLUDED_COMPETITION_LOCATIONS
@@ -7,8 +7,8 @@ from app.models import Competition, Discipline, Result, Swimmer
 
 
 def _fetch_competition_rows(db: Session, competition_id: int):
-    return (
-        db.query(
+    return db.execute(
+        select(
             Result.id.label("result_id"),
             Result.swimmer_id,
             Result.time,
@@ -24,12 +24,11 @@ def _fetch_competition_rows(db: Session, competition_id: int):
         )
         .join(Swimmer, Result.swimmer_id == Swimmer.id)
         .join(Discipline, Result.discipline_id == Discipline.id)
-        .filter(Result.competition_id == competition_id)
-        .filter(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
-        .filter(Result.split_time.is_(False))
+        .where(Result.competition_id == competition_id)
+        .where(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
+        .where(Result.split_time.is_(False))
         .order_by(Swimmer.surname, Swimmer.name, Discipline.code)
-        .all()
-    )
+    ).all()
 
 
 def _build_swimmers_data(rows, club_record_ids: set[int]) -> tuple[list, int, int, int]:
@@ -66,7 +65,7 @@ def _build_swimmers_data(rows, club_record_ids: set[int]) -> tuple[list, int, in
 
 
 def get_competition_detail(db: Session, competition_id: int) -> dict | None:
-    competition = db.query(Competition).filter(Competition.id == competition_id).first()
+    competition = db.scalars(select(Competition).where(Competition.id == competition_id)).first()
     if not competition:
         return None
 
@@ -102,7 +101,7 @@ def list_competitions(db: Session, year: int) -> list:
     has a result, ordered by start_date descending.
     """
     club_result_counts = (
-        db.query(Result.competition_id)
+        select(Result.competition_id)
         .join(Swimmer, Result.swimmer_id == Swimmer.id)
         .filter(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
         .group_by(Result.competition_id)
@@ -110,13 +109,12 @@ def list_competitions(db: Session, year: int) -> list:
         .subquery()
     )
 
-    competitions = (
-        db.query(Competition)
+    competitions = db.scalars(
+        select(Competition)
         .join(club_result_counts, Competition.id == club_result_counts.c.competition_id)
-        .filter(func.extract("year", Competition.start_date) == year)
+        .where(func.extract("year", Competition.start_date) == year)
         .order_by(Competition.start_date.desc())
-        .all()
-    )
+    ).all()
 
     return [
         {

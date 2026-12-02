@@ -11,6 +11,7 @@ from app.db import Base, SessionLocal, engine
 from app.models import AgeCategory, ApiSync, Course, Discipline, Swimmer
 from app.integrations.csps.config import DATA_DIR
 from app.core.logging import configure_cli_logging
+from sqlalchemy import select
 
 logger = logging.getLogger(__name__)
 
@@ -31,13 +32,13 @@ def init_age_categories(db: Session):
     ]
 
     for category in categories:
-        exists = db.query(AgeCategory).filter_by(code=category["code"]).first()
+        exists = db.scalars(select(AgeCategory).filter_by(code=category["code"])).first()
         if not exists:
             db.add(AgeCategory(**category))
 
 
 def init_static_tables(db: Session):
-    sync = db.query(ApiSync).first()
+    sync = db.scalars(select(ApiSync)).first()
 
     if not sync:
         sync = ApiSync(id=1)
@@ -51,7 +52,7 @@ def init_static_tables(db: Session):
     ]
 
     for course in COURSES:
-        exists = db.query(Course).filter_by(type=course.get("type")).first()
+        exists = db.scalars(select(Course).filter_by(type=course.get("type"))).first()
         if not exists:
             db.add(Course(**course))
 
@@ -73,7 +74,7 @@ def init_static_tables(db: Session):
             )
 
     for d in disciplines:
-        exists = db.query(Discipline).filter_by(code=d.get("code")).first()
+        exists = db.scalars(select(Discipline).filter_by(code=d.get("code"))).first()
         if not exists:
             db.add(Discipline(**d))
 
@@ -84,7 +85,7 @@ def init_swimmers(db: Session, swimmers_file: Path):
         swimmers = json.load(f)
 
     for s in swimmers:
-        exists = db.query(Swimmer).filter_by(csps_id=s.get("csps_id")).first()
+        exists = db.scalars(select(Swimmer).filter_by(csps_id=s.get("csps_id"))).first()
         if exists:
             continue
         membership_start_str = s.get("membership_start")

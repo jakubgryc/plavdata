@@ -10,7 +10,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import or_
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -54,7 +54,9 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None) -> s
 
 def authenticate_user(db: Session, identifier: str, password: str) -> User | None:
     """Authenticate a user by username or email and password."""
-    user = db.query(User).filter(or_(User.username == identifier, User.email == identifier)).first()
+    user = db.scalars(
+        select(User).where(or_(User.username == identifier, User.email == identifier))
+    ).first()
     if not user:
         return None
     if not verify_password(password, user.hashed_password):
@@ -87,7 +89,7 @@ def get_current_user(
     except jwt.InvalidTokenError:
         raise credentials_exception
 
-    user = db.query(User).filter(User.username == username).first()
+    user = db.scalars(select(User).where(User.username == username)).first()
     if user is None:
         raise credentials_exception
 

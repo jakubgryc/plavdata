@@ -22,7 +22,9 @@ def get_swimmer_profile(csps_id: int) -> dict | None:
     headers["Referer"] = REFERER_URL.format(csps_id)
     response = requests.get(CSPS_USER_URL + str(csps_id), headers=headers)
     if response.status_code != 200:
-        logger.error(f"Failed to fetch swimmer profile for CSPS ID {csps_id}: {response.status_code}")
+        logger.error(
+            f"Failed to fetch swimmer profile for CSPS ID {csps_id}: {response.status_code}"
+        )
         return None
     return response.json()
 

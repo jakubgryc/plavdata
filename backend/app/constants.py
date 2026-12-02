@@ -30,5 +30,3 @@ DISCIPLINE_ORDER = [
     "200 O",
     "400 O",
 ]
-
-

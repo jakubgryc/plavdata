@@ -8,7 +8,7 @@ from datetime import date
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
-from sqlalchemy import asc, desc, func
+from sqlalchemy import asc, desc, func, select
 from sqlalchemy.orm import Session
 
 from app.auth import get_password_hash
@@ -53,7 +53,7 @@ def get_all_swimmers_admin(
     """
     from sqlalchemy.orm import joinedload
 
-    query = db.query(Swimmer).options(joinedload(Swimmer.group_rel))
+    query = select(Swimmer).options(joinedload(Swimmer.group_rel))
 
     # Apply filters
     if search:
@@ -71,7 +71,7 @@ def get_all_swimmers_admin(
         query = query.filter((Swimmer.membership_end.is_(None)) | (Swimmer.membership_end >= today))
 
     # Get total count before pagination
-    total = query.count()
+    total = db.scalar(select(func.count()).select_from(query.subquery()))
 
     # Apply sorting
     sort_column = getattr(Swimmer, sort_by)
@@ -82,7 +82,7 @@ def get_all_swimmers_admin(
 
     # Apply pagination
     offset = (page - 1) * page_size
-    swimmers = query.offset(offset).limit(page_size).all()
+    swimmers = db.scalars(query.offset(offset).limit(page_size)).all()
 
     # Convert to response models
     swimmers_out = []
@@ -117,7 +117,7 @@ def _update_single_swimmer(
     Update a single swimmer with the provided updates.
     Raises exceptions if swimmer or group not found.
     """
-    swimmer = db.query(Swimmer).filter(Swimmer.id == swimmer_id).first()
+    swimmer = db.scalars(select(Swimmer).where(Swimmer.id == swimmer_id)).first()
     if not swimmer:
         raise ValueError("Swimmer not found")
 
@@ -168,7 +168,7 @@ def bulk_update_swimmers(
     errors = []
 
     # Preload all groups for efficiency
-    groups_dict = {g.id: g for g in db.query(Group).all()}
+    groups_dict = {g.id: g for g in db.scalars(select(Group)).all()}
 
     for item in bulk_request.updates:
         try:
@@ -207,14 +207,14 @@ def update_swimmer(
     """
 
     # Currently not used, perhaps will use it in the future for single updates on swimmers' profile
-    swimmer = db.query(Swimmer).filter(Swimmer.id == swimmer_id).first()
+    swimmer = db.scalars(select(Swimmer).where(Swimmer.id == swimmer_id)).first()
     if not swimmer:
         raise HTTPException(status_code=404, detail="Swimmer not found")
 
     # Verify group exists if provided
     group_display_name = None
     if update_data.group_id is not None:
-        group = db.query(Group).filter(Group.id == update_data.group_id).first()
+        group = db.scalars(select(Group).where(Group.id == update_data.group_id)).first()
         if not group:
             raise HTTPException(status_code=404, detail="Group not found")
         group_display_name = group.display_name_cs
@@ -237,7 +237,7 @@ def update_swimmer(
 
     # Get group display name if swimmer has a group_id and we didn't just set it
     if swimmer.group_id and not group_display_name:
-        group = db.query(Group).filter(Group.id == swimmer.group_id).first()
+        group = db.scalars(select(Group).where(Group.id == swimmer.group_id)).first()
         if group:
             group_display_name = group.display_name_cs
 
@@ -342,14 +342,14 @@ def list_users(
     pending=false returns active users; omitted returns everyone.
     Ordered by created_at ascending.
     """
-    query = db.query(User)
+    query = select(User)
 
     if pending is True:
         query = query.filter(User.is_active == False, User.role == UserRole.COACH.value)  # noqa: E712
     elif pending is False:
         query = query.filter(User.is_active == True)  # noqa: E712
 
-    users = query.order_by(asc(User.created_at)).all()
+    users = db.scalars(query.order_by(asc(User.created_at))).all()
     return [AdminUserOut.model_validate(u) for u in users]
 
 
@@ -360,7 +360,7 @@ def approve_user(
     user_id: int,
 ):
     """Approve a pending coach (set is_active=True). Idempotent."""
-    user = db.query(User).filter(User.id == user_id).first()
+    user = db.scalars(select(User).where(User.id == user_id)).first()
     if not user:
         raise HTTPException(status_code=404, detail="Uživatel nenalezen.")
 
@@ -382,14 +382,14 @@ def delete_user(
     if user_id == current_user.id:
         raise HTTPException(status_code=400, detail="Nemůžeš smazat sám sebe.")
 
-    user = db.query(User).filter(User.id == user_id).first()
+    user = db.scalars(select(User).where(User.id == user_id)).first()
     if not user:
         raise HTTPException(status_code=404, detail="Uživatel nenalezen.")
 
     if user.role == UserRole.ADMIN:
         raise HTTPException(status_code=400, detail="Administrátora nelze smazat.")
 
-    has_saved_trainings = db.query(Training).filter(Training.saved_by == user_id).first()
+    has_saved_trainings = db.scalars(select(Training).where(Training.saved_by == user_id)).first()
     if has_saved_trainings:
         raise HTTPException(status_code=400, detail="Trenér má uložené tréninky a nelze ho smazat.")
 
@@ -408,7 +408,7 @@ def reset_password(
     Reset a non-admin user's password. Returns the new plain-text password
     (shown once). Tries to email it; on failure the password is still returned.
     """
-    user = db.query(User).filter(User.id == user_id).first()
+    user = db.scalars(select(User).where(User.id == user_id)).first()
     if not user:
         raise HTTPException(status_code=404, detail="Uživatel nenalezen.")
 

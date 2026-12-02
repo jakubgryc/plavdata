@@ -39,9 +39,7 @@ class Group(Base):
     # Morning groups gather swimmers from multiple home groups for morning
     # trainings. Yarmill sync writes their plan per swimmer (userId set,
     # userGroupId null) instead of group-wide, and skips the GroupToUsers copy.
-    is_morning_group: Mapped[bool] = mapped_column(
-        default=False, server_default=text("false")
-    )
+    is_morning_group: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
 
     swimmers: Mapped[list["Swimmer"]] = relationship(back_populates="group_rel")
 

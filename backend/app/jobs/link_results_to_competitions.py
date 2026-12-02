@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.db import SessionLocal
 from app.models import Competition, Course, Result
 from app.core.logging import configure_cli_logging
+from sqlalchemy import select
 
 logger = logging.getLogger(__name__)
 
@@ -29,16 +30,16 @@ def is_match(loc1: str, loc2: str) -> bool:
 def link_results_to_competitions():
     db: Session = SessionLocal()
     try:
-        courses = {c.id: c for c in db.query(Course).all()}
+        courses = {c.id: c for c in db.scalars(select(Course)).all()}
 
         # Fetch only results needing a link
-        results = db.query(Result).filter(Result.competition_id.is_(None)).all()
+        results = db.scalars(select(Result).where(Result.competition_id.is_(None))).all()
         if not results:
             logger.info("No unlinked results found.")
             return 0, 0
 
         # Load all eligible competitions once into memory
-        competitions = db.query(Competition).filter(Competition.masters.is_(False)).all()
+        competitions = db.scalars(select(Competition).where(Competition.masters.is_(False))).all()
 
         matched_count = 0
         unmatched_count = 0

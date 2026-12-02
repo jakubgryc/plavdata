@@ -22,9 +22,7 @@ router = APIRouter(
 
 @router.post("/best-relay", response_model=BestRelayResponse)
 @limiter.limit("20/minute")
-def calculate_best_relay(
-    data: BestRelayRequest, request: Request, db: DbSession
-):
+def calculate_best_relay(data: BestRelayRequest, request: Request, db: DbSession):
     if len(data.swimmer_ids) < 4:
         raise HTTPException(status_code=400, detail="At least 4 swimmers required")
 
@@ -55,9 +53,7 @@ def calculate_best_relay(
 
 @router.post("/equal-relays", response_model=EqualRelaysResponse)
 @limiter.limit("20/minute")
-def calculate_equal_relays_endpoint(
-    data: EqualRelaysRequest, request: Request, db: DbSession
-):
+def calculate_equal_relays_endpoint(data: EqualRelaysRequest, request: Request, db: DbSession):
     """
     Split swimmers into balanced teams for equal relays.
 

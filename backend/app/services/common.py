@@ -1,4 +1,4 @@
-from sqlalchemy import case, func
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.domain.disciplines import DB_FREESTYLE_SUFFIX, DISPLAY_FREESTYLE_SUFFIX, to_display_code
@@ -8,7 +8,9 @@ from app.models import ClubRecord, Discipline
 def fetch_club_record_ids(db: Session, result_ids: list[int]) -> set[int]:
     if not result_ids:
         return set()
-    rows = db.query(ClubRecord.result_id).filter(ClubRecord.result_id.in_(result_ids)).all()
+    rows = db.execute(
+        select(ClubRecord.result_id).where(ClubRecord.result_id.in_(result_ids))
+    ).all()
     return {r.result_id for r in rows}
 
 

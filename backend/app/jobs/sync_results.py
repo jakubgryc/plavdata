@@ -126,9 +126,7 @@ def save_results(
                 relay_part=entry.relay_part,
                 date=result_date,
                 points=entry.points,
-                age_at_result=result_date.year - swimmer.birth_year
-                if swimmer.birth_year
-                else None,
+                age_at_result=result_date.year - swimmer.birth_year if swimmer.birth_year else None,
             )
         )
         existing.add(key)

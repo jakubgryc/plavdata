@@ -44,11 +44,12 @@ def get_results_count(
 ) -> int:
     """Count total number of results (starts) in a given period."""
     return (
-        db.query(func.count(Result.id))
-        .filter(get_date_filter(period_value, period_type))
-        .filter(Result.split_time.is_(False))
-        .filter(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
-        .scalar()
+        db.scalar(
+            select(func.count(Result.id))
+            .where(get_date_filter(period_value, period_type))
+            .where(Result.split_time.is_(False))
+            .where(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
+        )
         or 0
     )
 
@@ -63,14 +64,15 @@ def get_meets_count(
     date_week_format = func.to_char(Result.date, "YYYY-WW")
 
     return (
-        db.query(
-            func.count(
-                func.distinct(func.concat(Result.competition_location, "-", date_week_format))
+        db.scalar(
+            select(
+                func.count(
+                    func.distinct(func.concat(Result.competition_location, "-", date_week_format))
+                )
             )
+            .where(get_date_filter(period_value, period_type))
+            .where(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
         )
-        .filter(get_date_filter(period_value, period_type))
-        .filter(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
-        .scalar()
         or 0
     )
 
@@ -199,11 +201,12 @@ def get_personal_bests_count(
 ) -> int:
     """Count personal bests achieved in a given period."""
     return (
-        db.query(func.count(Result.id))
-        .filter(get_date_filter(period_value, period_type))
-        .filter(Result.improvement)
-        .filter(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
-        .scalar()
+        db.scalar(
+            select(func.count(Result.id))
+            .where(get_date_filter(period_value, period_type))
+            .where(Result.improvement)
+            .where(Result.competition_location.notin_(EXCLUDED_COMPETITION_LOCATIONS))
+        )
         or 0
     )
 
@@ -215,7 +218,7 @@ def get_top_swimmers_by_points(db: Session, sex: str, limit: int = 5) -> list:
     """
     # Subquery to get max points per swimmer
     max_points_subquery = (
-        db.query(
+        select(
             PersonalBest.swimmer_id,
             func.max(PersonalBest.points).label("max_points"),
         )
@@ -227,8 +230,8 @@ def get_top_swimmers_by_points(db: Session, sex: str, limit: int = 5) -> list:
     )
 
     # Main query to get swimmer details with their best result
-    results = (
-        db.query(
+    results = db.execute(
+        select(
             Swimmer.name,
             Swimmer.surname,
             Swimmer.id.label("swimmer_id"),
@@ -243,11 +246,10 @@ def get_top_swimmers_by_points(db: Session, sex: str, limit: int = 5) -> list:
             (PersonalBest.swimmer_id == max_points_subquery.c.swimmer_id)
             & (PersonalBest.points == max_points_subquery.c.max_points),
         )
-        .filter(Swimmer.sex == sex)
+        .where(Swimmer.sex == sex)
         .order_by(desc(PersonalBest.points))
         .limit(limit)
-        .all()
-    )
+    ).all()
 
     return [
         {

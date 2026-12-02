@@ -7,6 +7,7 @@ from app.constants import DNF_THRESHOLD
 from app.db import Base, SessionLocal, engine
 from app.models import PersonalBest, Result
 from app.core.logging import configure_cli_logging
+from sqlalchemy import select
 
 logger = logging.getLogger(__name__)
 
@@ -23,16 +24,16 @@ def update_personal_bests(create_tables: bool = False):
     db: Session = SessionLocal()
     try:
         # 1. Pre-fetch existing PBs for O(1) lookup
-        existing_pbs = db.query(PersonalBest).all()
+        existing_pbs = db.scalars(select(PersonalBest)).all()
 
         # Key: (swimmer_id, discipline_id, course_id)
         pb_lookup = {(pb.swimmer_id, pb.discipline_id, pb.course_id): pb for pb in existing_pbs}
 
         # 2. Get the absolute BEST result for every swimmer/discipline/course
         # This query drives the whole function using swimmer_id from the result itself
-        all_best_results = (
-            db.query(Result)
-            .filter(Result.time < DNF_THRESHOLD)
+        all_best_results = db.scalars(
+            select(Result)
+            .where(Result.time < DNF_THRESHOLD)
             .order_by(
                 Result.swimmer_id,
                 Result.discipline_id,
@@ -40,8 +41,7 @@ def update_personal_bests(create_tables: bool = False):
                 Result.time.asc(),
                 Result.date.desc(),
             )
-            .all()
-        )
+        ).all()
 
         processed_combos = set()
 

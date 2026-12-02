@@ -68,16 +68,15 @@ def _load_existing_records(db, course_length: int):
     (discipline_code, sex, age_category_id). Values are lists because
     duplicate rows for one combination may exist and need cleanup.
     """
-    rows = (
-        db.query(ClubRecord, Discipline.code, Swimmer.sex)
+    rows = db.execute(
+        select(ClubRecord, Discipline.code, Swimmer.sex)
         .join(ClubRecord.result)
         .join(Result.discipline)
         .join(Result.swimmer)
         .join(Result.course)
         .join(ClubRecord.age_category)
-        .filter(Course.length == course_length)
-        .all()
-    )
+        .where(Course.length == course_length)
+    ).all()
 
     existing = {}
     for club_record, discipline_code, sex in rows:

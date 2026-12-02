@@ -1,7 +1,7 @@
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import contains_eager, joinedload
 
 from app.services.swimmer_profile import (
@@ -36,11 +36,7 @@ VIEW_VISIBILITY_FLAGS = {
 @router.get("", response_model=list[BaseSwimmerOut])
 def get_swimmers(db: DbSession):
     """Get all swimmers that belong to a group."""
-    swimmers = (
-        db.query(Swimmer)
-        .filter(Swimmer.group_id.isnot(None))
-        .all()
-    )
+    swimmers = db.scalars(select(Swimmer).where(Swimmer.group_id.isnot(None))).all()
     return swimmers
 
 
@@ -59,14 +55,13 @@ def get_swimmers_grouped(
     """
     visibility_flag = VIEW_VISIBILITY_FLAGS[view]
 
-    swimmers = (
-        db.query(Swimmer)
+    swimmers = db.scalars(
+        select(Swimmer)
         .join(Group, Swimmer.group_id == Group.id)
-        .filter(visibility_flag.is_(True))
+        .where(visibility_flag.is_(True))
         .order_by(Group.display_order, Group.name, Swimmer.surname, Swimmer.name)
         .options(contains_eager(Swimmer.group_rel))
-        .all()
-    )
+    ).all()
 
     grouped: dict[int, dict] = {}
     for swimmer in swimmers:
@@ -134,9 +129,9 @@ def search_swimmers(
     fullname_combo_1 = func.concat(Swimmer.surname, " ", Swimmer.name)
     fullname_combo_2 = func.concat(Swimmer.name, " ", Swimmer.surname)
 
-    matching_swimmers = (
-        db.query(Swimmer)
-        .filter(
+    matching_swimmers = db.scalars(
+        select(Swimmer)
+        .where(
             or_(
                 postgres_unaccent(Swimmer.name).contains(db_query),
                 postgres_unaccent(Swimmer.surname).contains(db_query),
@@ -147,8 +142,7 @@ def search_swimmers(
         .order_by(Swimmer.surname, Swimmer.name)
         .options(joinedload(Swimmer.group_rel))
         .limit(20)
-        .all()
-    )
+    ).all()
 
     return [
         SwimmerSearchResult(
