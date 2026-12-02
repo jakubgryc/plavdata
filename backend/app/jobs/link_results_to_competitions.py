@@ -1,7 +1,12 @@
+import logging
 from sqlalchemy.orm import Session
 
 from app.db import SessionLocal
 from app.models import Competition, Course, Result
+from app.core.logging import configure_cli_logging
+
+logger = logging.getLogger(__name__)
+
 
 
 def is_match(loc1: str, loc2: str) -> bool:
@@ -37,7 +42,7 @@ def link_results_to_competitions():
         # Fetch only results needing a link
         results = db.query(Result).filter(Result.competition_id.is_(None)).all()
         if not results:
-            print("No unlinked results found.")
+            logger.info("No unlinked results found.")
             return 0, 0
 
         # Load all eligible competitions once into memory
@@ -67,7 +72,7 @@ def link_results_to_competitions():
                 matched_count += 1
             elif len(matching_competitions) > 1:
                 unmatched_count += 1
-                print(
+                logger.warning(
                     f"Warning: Multiple competitions found for result {result.id} "
                     f"at {result.competition_location} on {result.date}."
                 )
@@ -75,16 +80,17 @@ def link_results_to_competitions():
                 unmatched_count += 1
 
         db.commit()
-        print(f"Done. Matched: {matched_count}, Unmatched: {unmatched_count}")
+        logger.info(f"Done. Matched: {matched_count}, Unmatched: {unmatched_count}")
         return matched_count, unmatched_count
 
     except Exception as e:
         db.rollback()
-        print(f"Error linking results to competitions: {e}")
+        logger.error(f"Error linking results to competitions: {e}")
         raise
     finally:
         db.close()
 
 
 if __name__ == "__main__":
+    configure_cli_logging()
     link_results_to_competitions()

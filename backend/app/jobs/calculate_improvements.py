@@ -1,9 +1,14 @@
+import logging
 from collections import defaultdict
 
 from sqlalchemy.orm import Session
 
 from app.db import SessionLocal
 from app.models import Result
+from app.core.logging import configure_cli_logging
+
+logger = logging.getLogger(__name__)
+
 
 FIRST_TIME_SENTINEL_MS = 4_500_000
 
@@ -38,13 +43,14 @@ def calculate_improvements():
                         result.improvement = False
 
         db.commit()
-        print("Improvements calculated and updated successfully.")
+        logger.info("Improvements calculated and updated successfully.")
     except Exception as e:
         db.rollback()
-        print(f"Error calculating improvements: {e}")
+        logger.error(f"Error calculating improvements: {e}")
     finally:
         db.close()
 
 
 if __name__ == "__main__":
+    configure_cli_logging()
     calculate_improvements()

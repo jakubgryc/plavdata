@@ -15,6 +15,7 @@ from app.integrations.csps.profile import get_swimmer_profile, parse_swimmer_dat
 from app.integrations.csps.schemas import CspsResult
 from app.jobs.utils import wait_random
 from app.models import Course, Discipline, Result, Swimmer
+from app.core.logging import configure_cli_logging
 
 logger = logging.getLogger(__name__)
 
@@ -281,7 +282,7 @@ def check_date_format(date_str: str) -> bool:
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO)
+    configure_cli_logging()
     args = parse_args()
 
     if not check_date_format(args.after) or not check_date_format(args.before):

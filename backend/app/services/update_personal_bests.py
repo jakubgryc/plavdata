@@ -1,3 +1,4 @@
+import logging
 import argparse
 
 from sqlalchemy.orm import Session
@@ -5,6 +6,10 @@ from sqlalchemy.orm import Session
 from app.constants import DNF_THRESHOLD
 from app.db import Base, SessionLocal, engine
 from app.models import PersonalBest, Result
+from app.core.logging import configure_cli_logging
+
+logger = logging.getLogger(__name__)
+
 
 
 def update_personal_bests(create_tables: bool = False):
@@ -12,9 +17,9 @@ def update_personal_bests(create_tables: bool = False):
 
     new_pb_count, updated_pb_count = 0, 0
     if create_tables:
-        print("Creating database tables...")
+        logger.info("Creating database tables...")
         Base.metadata.create_all(bind=engine)
-        print("✓ Tables created\n")
+        logger.info("✓ Tables created\n")
 
     db: Session = SessionLocal()
     try:
@@ -79,12 +84,12 @@ def update_personal_bests(create_tables: bool = False):
                 db.add(new_pb)
 
         db.commit()
-        print("Personal bests updated successfully.")
+        logger.info("Personal bests updated successfully.")
         return updated_pb_count, new_pb_count
 
     except Exception as e:
         db.rollback()
-        print(f"Error updating personal bests: {e}")
+        logger.error(f"Error updating personal bests: {e}")
         raise
     finally:
         db.close()
@@ -104,5 +109,6 @@ def parse_args():
 
 
 if __name__ == "__main__":
+    configure_cli_logging()
     args = parse_args()
     update_personal_bests(args.create_tables)

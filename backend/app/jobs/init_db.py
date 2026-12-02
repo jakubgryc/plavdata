@@ -1,3 +1,4 @@
+import logging
 import argparse
 import json
 from datetime import datetime
@@ -9,6 +10,10 @@ from app.constants import DISTANCES, STROKE_CODES, STROKE_TITLES
 from app.db import Base, SessionLocal, engine
 from app.models import AgeCategory, ApiSync, Course, Discipline, Swimmer
 from app.integrations.csps.config import DATA_DIR
+from app.core.logging import configure_cli_logging
+
+logger = logging.getLogger(__name__)
+
 
 SWIMMERS_FILE = DATA_DIR / "swimmers.json"
 
@@ -115,7 +120,7 @@ def init_db(swimmers_file: Path, drop_all: bool):
     db.commit()
     db.close()
 
-    print("Database initialized.")
+    logger.info("Database initialized.")
 
 
 def parse_args():
@@ -138,5 +143,6 @@ def parse_args():
 
 
 if __name__ == "__main__":
+    configure_cli_logging()
     args = parse_args()
     init_db(args.input, args.drop_all)

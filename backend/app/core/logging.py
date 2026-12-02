@@ -55,3 +55,7 @@ def setup_logging(app: FastAPI):
             f"- Duration: {duration:.3f}s"
         )
         return response
+
+
+def configure_cli_logging() -> None:
+    logging.basicConfig(level=logging.INFO)

@@ -1,3 +1,4 @@
+import logging
 import argparse
 
 import requests
@@ -7,6 +8,10 @@ from app.db import Base, SessionLocal, engine
 from app.integrations.csps.urls import COMPETITION_TAGS_API_URL, COMPETITIONS_REFERER_URL
 from app.models import CompetitionTag
 from app.integrations.csps.config import HEADERS
+from app.core.logging import configure_cli_logging
+
+logger = logging.getLogger(__name__)
+
 
 
 def fetch_competition_tags() -> list[dict]:
@@ -20,14 +25,14 @@ def fetch_competition_tags() -> list[dict]:
     header["Referer"] = COMPETITIONS_REFERER_URL
 
     try:
-        print("Fetching competition tags from API...")
+        logger.info("Fetching competition tags from API...")
         response = requests.get(COMPETITION_TAGS_API_URL, timeout=10, headers=header)
         response.raise_for_status()
         tags = response.json()
-        print(f"Found {len(tags)} competition tags")
+        logger.info(f"Found {len(tags)} competition tags")
         return tags
     except Exception as e:
-        print(f"Failed to fetch competition tags: {e}")
+        logger.error(f"Failed to fetch competition tags: {e}")
         return []
 
 
@@ -40,9 +45,9 @@ def sync_competition_tags(create_tables: bool = False):
     """
     # Create tables if requested
     if create_tables:
-        print("Creating database tables...")
+        logger.info("Creating database tables...")
         Base.metadata.create_all(bind=engine)
-        print("✓ Tables created\n")
+        logger.info("✓ Tables created\n")
 
     db: Session = SessionLocal()
 
@@ -50,7 +55,7 @@ def sync_competition_tags(create_tables: bool = False):
         tags_data = fetch_competition_tags()
 
         if not tags_data:
-            print("No competition tags found to sync.")
+            logger.info("No competition tags found to sync.")
             return
 
         synced_count = 0
@@ -72,17 +77,17 @@ def sync_competition_tags(create_tables: bool = False):
                     key=tag_data["key"],
                 )
                 db.add(tag)
-                print(f"  Added: {tag_data['title']} ({tag_data['key']})")
+                logger.info(f"  Added: {tag_data['title']} ({tag_data['key']})")
                 synced_count += 1
             else:
                 # Update existing tag (in case title or key changed)
                 tag.title = tag_data["title"]
                 tag.key = tag_data["key"]
-                print(f"  Updated: {tag_data['title']} ({tag_data['key']})")
+                logger.info(f"  Updated: {tag_data['title']} ({tag_data['key']})")
                 updated_count += 1
 
         db.commit()
-        print(
+        logger.info(
             f"\n✓ Successfully synced competition tags:"
             f"\n  - New: {synced_count}"
             f"\n  - Updated: {updated_count}"
@@ -90,7 +95,7 @@ def sync_competition_tags(create_tables: bool = False):
         )
 
     except Exception as e:
-        print(f"Error during sync: {e}")
+        logger.error(f"Error during sync: {e}")
         db.rollback()
         raise
     finally:
@@ -111,5 +116,6 @@ def parse_args():
 
 
 if __name__ == "__main__":
+    configure_cli_logging()
     args = parse_args()
     sync_competition_tags(args.create_tables)

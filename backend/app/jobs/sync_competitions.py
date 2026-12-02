@@ -12,6 +12,7 @@ from app.integrations.csps import client
 from app.integrations.csps.schemas import CspsCompetition, CspsCompetitionTag
 from app.jobs.utils import wait_random
 from app.models import Competition, CompetitionTag
+from app.core.logging import configure_cli_logging
 
 logger = logging.getLogger(__name__)
 
@@ -224,6 +225,6 @@ def parse_args():
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO)
+    configure_cli_logging()
     args = parse_args()
     sync_competitions(args.year, args.month, args.create_tables)

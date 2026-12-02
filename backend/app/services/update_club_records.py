@@ -1,9 +1,14 @@
+import logging
 from sqlalchemy import func, select
 
 from app.constants import DNF_THRESHOLD, EXCLUDED_COMPETITION_LOCATIONS
 from app.db import SessionLocal
 from app.domain.record_rules import EXCLUDED_DISCIPLINE_COURSES, RECORD_DISCIPLINES
 from app.models import AgeCategory, ClubRecord, Course, Discipline, Result, Swimmer
+from app.core.logging import configure_cli_logging
+
+logger = logging.getLogger(__name__)
+
 
 
 def _find_best_results_for_course(db, course_length: int):
@@ -87,7 +92,7 @@ def update_club_records():
 
     try:
         for course_length in [25, 50]:
-            print(f"Processing {course_length}m course...")
+            logger.info(f"Processing {course_length}m course...")
 
             best_results = _find_best_results_for_course(db, course_length)
             existing = _load_existing_records(db, course_length)
@@ -127,7 +132,7 @@ def update_club_records():
             # untouched, same as before.
             untouched = sum(len(v) for v in existing.values())
 
-            print(
+            logger.info(
                 f"{course_length}m done: {added} added, {updated} updated, "
                 f"{deleted} duplicates deleted, {unchanged} unchanged, "
                 f"{untouched} left untouched (no qualifying result)."
@@ -136,11 +141,12 @@ def update_club_records():
         db.commit()
     except Exception as e:
         db.rollback()
-        print(f"Error occurred: {e}")
+        logger.error(f"Error occurred: {e}")
         raise
     finally:
         db.close()
 
 
 if __name__ == "__main__":
+    configure_cli_logging()
     update_club_records()

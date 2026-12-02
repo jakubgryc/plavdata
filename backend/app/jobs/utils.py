@@ -1,6 +1,10 @@
+import logging
 import random
 import time
 from dataclasses import dataclass
+
+logger = logging.getLogger(__name__)
+
 
 
 @dataclass
@@ -16,5 +20,5 @@ class SwimmerData:
 
 def wait_random(lower: float = 0.5, upper: float = 1.5) -> None:
     wait_time = random.uniform(lower, upper)
-    print(f"Waiting for {wait_time:.2f} seconds to avoid rate limiting...")
+    logger.info(f"Waiting for {wait_time:.2f} seconds to avoid rate limiting...")
     time.sleep(wait_time)
