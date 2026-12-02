@@ -29,7 +29,7 @@ def calculate_improvements():
             key = (result.swimmer_id, result.discipline_id, result.course_id)
             grouped_results[key].append(result)
 
-        for key, res_list in grouped_results.items():
+        for res_list in grouped_results.values():
             current_best = None
             for result in res_list:
                 if current_best is None:

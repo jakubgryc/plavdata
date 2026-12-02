@@ -1,9 +1,13 @@
 import datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import BigInteger, ForeignKey, Index, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
+
+if TYPE_CHECKING:
+    from app.models.competitions import Competition
 
 EPOCH = datetime.datetime(1970, 1, 1)
 

@@ -57,13 +57,10 @@ def init_static_tables(db: Session):
             db.add(Course(**course))
 
     disciplines: list = []
-    for title, code in zip(STROKE_TITLES, STROKE_CODES):
+    for title, code in zip(STROKE_TITLES, STROKE_CODES, strict=True):
         for distance in DISTANCES:
-            if (
-                (code == "O"
-                and distance not in [100, 200, 400])
-                or (code in ["Z", "M", "P"]
-                and distance not in [50, 100, 200])
+            if (code == "O" and distance not in [100, 200, 400]) or (
+                code in ["Z", "M", "P"] and distance not in [50, 100, 200]
             ):
                 continue
             disciplines.append(

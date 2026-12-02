@@ -103,7 +103,7 @@ def calculate_best_freestyle_relay(swimmer_ids: list[int], db: Session) -> list[
     # We store (-total_time, counter, total_time, relay_swimmers)
     # Counter is used as tiebreaker to avoid comparing relay_swimmers lists.
     top_relays_heap = []
-    counter = 0
+    counter = itertools.count()
 
     # 4. ITERATE THROUGH COMBINATIONS
     # This generates every possible combination of 4 swimmers (order doesn't matter for freestyle)
@@ -115,8 +115,7 @@ def calculate_best_freestyle_relay(swimmer_ids: list[int], db: Session) -> list[
         # We want to keep the 10 SMALLEST totals.
         # We push (-total_time) so the 'slowest' of the 'best' is at index 0.
         # Counter ensures we never compare relay_swimmers lists.
-        entry = (-total_time, counter, total_time, relay_swimmers)
-        counter += 1
+        entry = (-total_time, next(counter), total_time, relay_swimmers)
 
         if len(top_relays_heap) < 10:
             heapq.heappush(top_relays_heap, entry)
@@ -129,7 +128,7 @@ def calculate_best_freestyle_relay(swimmer_ids: list[int], db: Session) -> list[
     # Sort from fastest to slowest
     final_results: list[RelayResult] = []
     while top_relays_heap:
-        neg_time, counter, total_time, swimmers = heapq.heappop(top_relays_heap)
+        _neg_time, _counter, total_time, swimmers = heapq.heappop(top_relays_heap)
         final_results.append(RelayResult(total_time=total_time, swimmers=swimmers))
 
     # Since we popped from a heap, we need to reverse to get fastest first
@@ -177,7 +176,7 @@ def calculate_best_medley_relay(swimmer_ids: list[int], db: Session) -> list[Rel
     # value (the slowest time) stays at the top of the heap for easy removal.
     # Counter is used as tiebreaker to avoid comparing relay_swimmers lists.
     top_relays_heap = []
-    counter = 0
+    counter = itertools.count()
 
     # 4. ITERATE THROUGH COMBINATIONS
     # This generates every possible order of 4 swimmers
@@ -209,8 +208,7 @@ def calculate_best_medley_relay(swimmer_ids: list[int], db: Session) -> list[Rel
             # We want to keep the 10 SMALLEST totals.
             # We push (-total_time) so the 'slowest' of the 'best' is at index 0.
             # Counter ensures we never compare relay_swimmers lists.
-            entry = (-total_time, counter, total_time, relay_swimmers)
-            counter += 1
+            entry = (-total_time, next(counter), total_time, relay_swimmers)
 
             if len(top_relays_heap) < 10:
                 heapq.heappush(top_relays_heap, entry)
@@ -223,7 +221,7 @@ def calculate_best_medley_relay(swimmer_ids: list[int], db: Session) -> list[Rel
     # Sort from fastest to slowest
     final_results: list[RelayResult] = []
     while top_relays_heap:
-        neg_time, counter, total_time, swimmers = heapq.heappop(top_relays_heap)
+        _neg_time, _counter, total_time, swimmers = heapq.heappop(top_relays_heap)
         final_results.append(RelayResult(total_time=total_time, swimmers=swimmers))
 
     # Since we popped from a heap, we need to reverse to get fastest first
@@ -336,7 +334,7 @@ def calculate_equal_relays(
 
     # 5. FORMAT FINAL RESULTS
     formatted_teams: list[TeamResult] = []
-    for idx, team in enumerate(best_assignment):
+    for _idx, team in enumerate(best_assignment):
         swimmers_list: list[SwimmerInfo] = team["swimmers"]
         formatted_teams.append(
             TeamResult(

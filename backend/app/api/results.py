@@ -1,5 +1,7 @@
 from collections import defaultdict
+from contextlib import suppress
 from datetime import datetime
+from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import and_, func, select
@@ -78,7 +80,7 @@ def get_results(
         grouped[sid]["results"].append(r)
 
     swimmer_results: list[SwimmerResultOut] = []
-    for sid, data in grouped.items():
+    for data in grouped.values():
         swimmer_model = data["swimmer"]
 
         swimmer_out = SwimmerOut.with_age(swimmer_model)
@@ -118,10 +120,12 @@ def get_results(
 )
 def get_record_progression_endpoint(
     db: DbSession,
-    discipline_code: str = Query(..., description="e.g. '100 VZ'"),
-    course: int = Query(25, description="Pool length in meters, 25 or 50"),
-    sex: str = Query(..., description="'male' or 'female'"),
-    age_category: str = Query("open", description="Age category code, e.g. '12' or 'open'"),
+    discipline_code: Annotated[str, Query(description="e.g. '100 VZ'")],
+    sex: Annotated[str, Query(description="'male' or 'female'")],
+    course: Annotated[int, Query(description="Pool length in meters, 25 or 50")] = 25,
+    age_category: Annotated[
+        str, Query(description="Age category code, e.g. '12' or 'open'")
+    ] = "open",
 ):
     """
     Returns the chronological progression of the club record for the given
@@ -217,16 +221,18 @@ def get_all_record_holders(db: DbSession):
 @router.get("/statistics", summary="Get results", response_model=PaginatedSwimmerResultRowOut)
 def get_statistics(
     db: DbSession,
-    course: str | None = Query(None, description="Pool length in meters, e.g. '25' or '50'"),
-    discipline_code: str = Query(...),
-    gender: str = Query(...),
-    age_category: str = Query("open"),
-    time_type: str = Query("onlyFinal"),
-    view_mode: str = Query("best"),
-    date_from: str | None = Query(None),
-    date_to: str | None = Query(None),
-    page: int = Query(1, ge=1),
-    page_limit: int = Query(25, ge=1, le=100),
+    discipline_code: Annotated[str, Query()],
+    gender: Annotated[str, Query()],
+    course: Annotated[
+        str | None, Query(description="Pool length in meters, e.g. '25' or '50'")
+    ] = None,
+    age_category: Annotated[str, Query()] = "open",
+    time_type: Annotated[str, Query()] = "onlyFinal",
+    view_mode: Annotated[str, Query()] = "best",
+    date_from: Annotated[str | None, Query()] = None,
+    date_to: Annotated[str | None, Query()] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_limit: Annotated[int, Query(ge=1, le=100)] = 25,
 ):
     query = (
         select(
@@ -255,10 +261,8 @@ def get_statistics(
     filters.append(Swimmer.sex == gender)
 
     if course:
-        try:
+        with suppress(ValueError):
             filters.append(Course.length == int(course))
-        except ValueError:
-            pass
 
     if time_type == "onlyFinal":
         filters.append(Result.split_time.is_(False))

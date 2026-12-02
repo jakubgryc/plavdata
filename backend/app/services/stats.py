@@ -337,10 +337,7 @@ def get_dashboard_stats(db: Session, period_type: PeriodType = PeriodType.YEAR) 
     else:  # SEASON
         # Determine current season based on current date
         today = date.today()
-        if today.month >= 9:  # September or later
-            current_period = today.year
-        else:  # Before September
-            current_period = today.year - 1
+        current_period = today.year if today.month >= 9 else today.year - 1
         previous_period = current_period - 1
         current_label = f"{current_period}/{current_period + 1}"
         previous_label = f"{previous_period}/{previous_period + 1}"

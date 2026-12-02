@@ -22,10 +22,7 @@ def is_match(loc1: str, loc2: str) -> bool:
     l1 = loc1.lower().strip()
     l2 = loc2.lower().strip()
 
-    if l1 in l2 or l2 in l1:
-        return True
-
-    return False
+    return l1 in l2 or l2 in l1
 
 
 def link_results_to_competitions():

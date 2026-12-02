@@ -1,4 +1,5 @@
 from datetime import date
+from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
 
@@ -22,7 +23,9 @@ router = APIRouter(
 )
 def get_competitions(
     db: DbSession,
-    year: int = Query(default=None, description="Filter by year (defaults to current year)"),
+    year: Annotated[
+        int | None, Query(description="Filter by year (defaults to current year)")
+    ] = None,
 ):
     """Return competitions for the given year where club swimmers have results, ordered newest first."""
     if year is None:

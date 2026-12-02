@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import func, or_, select
@@ -43,9 +43,10 @@ def get_swimmers(db: DbSession):
 @router.get("/grouped", response_model=list[GroupedSwimmersOut])
 def get_swimmers_grouped(
     db: DbSession,
-    view: Literal["relay_builder", "comparison"] = Query(
-        ..., description="Public view to list swimmers for"
-    ),
+    view: Annotated[
+        Literal["relay_builder", "comparison"],
+        Query(description="Public view to list swimmers for"),
+    ],
 ):
     """
     Get swimmers visible in the given view, grouped by their group.
@@ -112,7 +113,9 @@ def get_swimmer_profile(swimmer_id: int, db: DbSession):
 @router.get("/search", response_model=list[SwimmerSearchResult])
 def search_swimmers(
     db: DbSession,
-    query: str = Query(..., min_length=1, description="Search query for swimmer name or surname"),
+    query: Annotated[
+        str, Query(min_length=1, description="Search query for swimmer name or surname")
+    ],
 ):
     """
     Search swimmers by name or surname. Returns matching swimmers for autocomplete.

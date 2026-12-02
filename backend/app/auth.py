@@ -86,8 +86,8 @@ def get_current_user(
         username: str = payload.get("sub")
         if username is None:
             raise credentials_exception
-    except jwt.InvalidTokenError:
-        raise credentials_exception
+    except jwt.InvalidTokenError as exc:
+        raise credentials_exception from exc
 
     user = db.scalars(select(User).where(User.username == username)).first()
     if user is None:

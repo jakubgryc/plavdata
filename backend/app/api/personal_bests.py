@@ -1,4 +1,5 @@
 from collections import defaultdict
+from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import case, select
@@ -89,7 +90,7 @@ def get_personal_bests_groups(db: DbSession):
 def get_personal_bests_by_group(
     db: DbSession,
     group_id: int,
-    course: int | None = Query(25, description="Course length (25 or 50)"),
+    course: Annotated[int | None, Query(description="Course length (25 or 50)")] = 25,
 ):
     """
     Get personal bests for a specific group.

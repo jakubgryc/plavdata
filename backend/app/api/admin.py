@@ -5,6 +5,7 @@ Admin API endpoints for managing swimmers.
 import json
 import logging
 from datetime import date
+from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -38,13 +39,13 @@ router = APIRouter(tags=["admin"], prefix="/admin")
 @router.get("/swimmers", response_model=PaginatedSwimmersResponse)
 def get_all_swimmers_admin(
     db: DbSession,
-    page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=200),
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=200)] = 50,
     search: str | None = None,
-    group_filter: int | None = Query(None, alias="group_id"),
-    active_only: bool = Query(False),
-    sort_by: str = Query("surname", pattern="^(surname|name|birth_year)$"),
-    sort_order: str = Query("asc", pattern="^(asc|desc)$"),
+    group_filter: Annotated[int | None, Query(alias="group_id")] = None,
+    active_only: Annotated[bool, Query()] = False,
+    sort_by: Annotated[str, Query(pattern="^(surname|name|birth_year)$")] = "surname",
+    sort_order: Annotated[str, Query(pattern="^(asc|desc)$")] = "asc",
     current_user: CurrentUser = None,
 ):
     """
@@ -145,9 +146,8 @@ def _update_single_swimmer(
     db.flush()
 
     # Get group display name if swimmer has a group_id and we didn't just set it
-    if swimmer.group_id and not group_display_name:
-        if swimmer.group_id in groups_dict:
-            group_display_name = groups_dict[swimmer.group_id].display_name_cs
+    if swimmer.group_id and not group_display_name and swimmer.group_id in groups_dict:
+        group_display_name = groups_dict[swimmer.group_id].display_name_cs
 
     return SwimmerAdminOut.from_swimmer(swimmer, group_display_name)
 

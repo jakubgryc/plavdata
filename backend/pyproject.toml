@@ -64,6 +64,8 @@ ignore = [
     "E501", # Line too long (formatter handles wrapping)
     # Common Bugbear rules that are often noisy in clean design patterns
     "B008", # Do not perform function call in argument defaults (needed for FastAPI/Typer Depends)
+    # Czech text intentionally uses typographic dashes and the × sign
+    "RUF001", "RUF002", "RUF003",
 ]
 
 # Allow autofix for all enabled rules (when `--fix` is passed)
@@ -81,6 +83,9 @@ combine-as-imports = true
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = [
     "F401", # allow unused re-exports
+]
+"app/scripts/*" = [
+    "T201", # interactive CLI scripts report to the terminal with print
 ]
 
 [tool.ruff.format]

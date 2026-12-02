@@ -148,12 +148,12 @@ def register(data: RegisterRequest, request: Request, db: DbSession):
 
     try:
         send_email(data.email, subject, body)
-    except Exception:
+    except Exception as exc:
         logger.exception("Failed to send registration email")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Odeslání e-mailu se nezdařilo, kontaktuj administrátora.",
-        )
+        ) from exc
 
     # Notify admin(s) about the new registration (best effort — never fails
     # the registration itself; the coach email is already out).

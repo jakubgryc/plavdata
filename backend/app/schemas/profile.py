@@ -67,7 +67,7 @@ class StartsByStroke(CamelModel):
     Z: int
     P: int
     M: int
-    O: int
+    O: int  # noqa: E741 - the JSON key is the stroke code
 
 
 class QuarterlyImprovement(CamelModel):

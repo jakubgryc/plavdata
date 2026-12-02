@@ -7,10 +7,7 @@ from app.core.config import get_settings
 def register_middleware(app: FastAPI):
     settings = get_settings()
 
-    if settings.env.lower() == "development":
-        allowed_origins = ["*"]
-    else:
-        allowed_origins = settings.cors_origin_list
+    allowed_origins = ["*"] if settings.env.lower() == "development" else settings.cors_origin_list
 
     app.add_middleware(
         CORSMiddleware,
