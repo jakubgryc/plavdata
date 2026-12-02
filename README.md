@@ -22,7 +22,7 @@ See [more examples](docs/screenshots.md).
 
 ## Tech stack
 
-- Backend: FastAPI (Python) with PostgreSQL.
+- Backend: FastAPI (Python 3.14) with PostgreSQL. Documentation: [docs/backend/](docs/backend/README.md).
 - Frontend: React + Vite with Mantine UI.
 - Charts: Recharts.
 - Deployment: Docker (see `docker-compose*.yml`).
