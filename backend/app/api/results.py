@@ -1,9 +1,9 @@
 from collections import defaultdict
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import and_, func
-from sqlalchemy.orm import Session, contains_eager
+from sqlalchemy.orm import contains_eager
 
 from app.constants import EXCLUDED_COMPETITION_LOCATIONS
 from app.services.results import (
@@ -11,7 +11,7 @@ from app.services.results import (
     get_record_holders,
     get_record_progression,
 )
-from app.db import get_db
+from app.core.deps import DbSession
 from app.models import Course, Discipline, Result, Swimmer
 from app.schemas.common import CourseOut, DisciplineOut
 from app.schemas.results import (
@@ -37,9 +37,9 @@ router = APIRouter(
     summary="Get results for given swimmers grouped by swimmer",
     response_model=list[SwimmerResultOut],
 )
-async def get_results(
+def get_results(
     request: ComparisonRequest,
-    db: Session = Depends(get_db),
+    db: DbSession,
 ):
     """
     Returns a list of objects, one per swimmer_id:
@@ -117,8 +117,8 @@ async def get_results(
     summary="Get historical progression of a club record",
     response_model=list[RecordProgressionStepOut],
 )
-async def get_record_progression_endpoint(
-    db: Session = Depends(get_db),
+def get_record_progression_endpoint(
+    db: DbSession,
     discipline_code: str = Query(..., description="e.g. '100 VZ'"),
     course: int = Query(25, description="Pool length in meters, 25 or 50"),
     sex: str = Query(..., description="'male' or 'female'"),
@@ -157,9 +157,9 @@ async def get_record_progression_endpoint(
     summary="Get all club records for a given course",
     response_model=list[ClubRecordOut],
 )
-async def get_all_club_records(
+def get_all_club_records(
+    db: DbSession,
     course: int = 25,
-    db: Session = Depends(get_db),
 ):
     """
     Returns all club records for the given course length.
@@ -193,7 +193,7 @@ async def get_all_club_records(
     summary="Rank swimmers by number of club records held",
     response_model=list[RecordHolderOut],
 )
-async def get_all_record_holders(db: Session = Depends(get_db)):
+def get_all_record_holders(db: DbSession):
     """
     Returns swimmers ranked by how many club records they currently hold
     in total (across both course lengths), most records first, including
@@ -218,8 +218,8 @@ async def get_all_record_holders(db: Session = Depends(get_db)):
 
 
 @router.get("/statistics", summary="Get results", response_model=PaginatedSwimmerResultRowOut)
-async def get_statistics(
-    db: Session = Depends(get_db),
+def get_statistics(
+    db: DbSession,
     course: str | None = Query(None, description="Pool length in meters, e.g. '25' or '50'"),
     discipline_code: str = Query(...),
     gender: str = Query(...),
