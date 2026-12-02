@@ -1,7 +1,7 @@
 import requests
 
-from scripts.config import HEADERS
-from scripts.utils import SwimmerData
+from app.integrations.csps.config import HEADERS
+from app.jobs.utils import SwimmerData
 
 CSPS_USER_URL = (
     "https://vysledky.czechswimming.cz/cz.zma.csps.portal.rest/api/public/user-profiles/"

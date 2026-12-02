@@ -30,10 +30,10 @@ from app.schemas.admin import (
     UpdateSwimmerRequest,
 )
 from app.services.email import generate_password, send_email
-from scripts.db.calculate_improvements import calculate_improvements
-from scripts.db.link_results_to_competitions import link_results_to_competitions
-from scripts.db.sync_competitions import sync_competitions_generator
-from scripts.db.sync_results import sync_results_generator
+from app.jobs.calculate_improvements import calculate_improvements
+from app.jobs.link_results_to_competitions import link_results_to_competitions
+from app.jobs.sync_competitions import sync_competitions_generator
+from app.jobs.sync_results import sync_results_generator
 
 router = APIRouter(tags=["admin"], prefix="/admin")
 

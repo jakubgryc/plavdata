@@ -4,9 +4,9 @@ import requests
 from sqlalchemy.orm import Session
 
 from app.db import Base, SessionLocal, engine
-from app.links import COMPETITION_TAGS_API_URL, COMPETITIONS_REFERER_URL
+from app.integrations.csps.urls import COMPETITION_TAGS_API_URL, COMPETITIONS_REFERER_URL
 from app.models import CompetitionTag
-from scripts.config import HEADERS
+from app.integrations.csps.config import HEADERS
 
 
 def fetch_competition_tags() -> list[dict]:

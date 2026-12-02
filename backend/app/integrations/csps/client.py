@@ -9,7 +9,7 @@ from app.integrations.csps.schemas import (
     CspsResultsPage,
     CspsUserProfile,
 )
-from scripts.config import HEADERS
+from app.integrations.csps.config import HEADERS
 
 
 def _get_json(url: str, referer: str, timeout: float) -> Any:

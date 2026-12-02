@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.constants import DISTANCES, STROKE_CODES, STROKE_TITLES
 from app.db import Base, SessionLocal, engine
 from app.models import AgeCategory, ApiSync, Course, Discipline, Swimmer
-from scripts.config import DATA_DIR
+from app.integrations.csps.config import DATA_DIR
 
 SWIMMERS_FILE = DATA_DIR / "swimmers.json"
 

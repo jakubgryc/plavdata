@@ -9,11 +9,11 @@ from sqlalchemy.orm import Session
 
 from app.constants import DEFAULT_AFTER_DATE, GENDERS
 from app.db import Base, SessionLocal, engine
-from app.links import RESULTS_API_URL
+from app.integrations.csps.urls import results_url
 from app.models import Course, Discipline, Result, Swimmer
-from scripts.config import HEADERS
-from scripts.parse.utils import get_swimmer_profile, parse_swimmer_data
-from scripts.utils import wait_random
+from app.integrations.csps.config import HEADERS
+from app.integrations.csps.profile import get_swimmer_profile, parse_swimmer_data
+from app.jobs.utils import wait_random
 
 
 def save_fetched_results(
@@ -118,14 +118,7 @@ def fetch_results_by_discipline(
     fetched_results = []
     headers = HEADERS.copy()
     while True:
-        url = RESULTS_API_URL.format(
-            discipline_code.replace(" ", "+"),
-            before_date,
-            gender,
-            str(page),
-            str(page_limit),
-            after_date,
-        )
+        url = results_url(discipline_code, after_date, before_date, gender, page, page_limit)
         try:
             headers["Referer"] = url
             response = requests.get(url, timeout=5, headers=headers)
@@ -237,14 +230,7 @@ async def sync_results_generator(db: Session, after_date: str, before_date: str)
         for gender in genders:
             page = 1
             while True:
-                url = RESULTS_API_URL.format(
-                    discipline.code.replace(" ", "+"),
-                    before_date,
-                    gender,
-                    page,
-                    per_page,
-                    after_date,
-                )
+                url = results_url(discipline.code, after_date, before_date, gender, page, per_page)
 
                 try:
                     # Run blocking network/DB code in a separate thread

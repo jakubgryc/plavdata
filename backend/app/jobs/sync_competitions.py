@@ -6,10 +6,10 @@ import requests
 from sqlalchemy.orm import Session
 
 from app.db import Base, SessionLocal, engine
-from app.links import COMPETITIONS_API_URL, COMPETITIONS_REFERER_URL
+from app.integrations.csps.urls import COMPETITIONS_REFERER_URL, competitions_url
 from app.models import Competition, CompetitionTag
-from scripts.config import HEADERS
-from scripts.utils import wait_random
+from app.integrations.csps.config import HEADERS
+from app.jobs.utils import wait_random
 
 # Earliest year to fetch competitions from
 EARLIEST_COMPETITION_YEAR = 2002
@@ -25,7 +25,7 @@ def fetch_competitions(year: int) -> list[dict]:
     Returns:
         List of competition dictionaries from the API
     """
-    url = COMPETITIONS_API_URL.format(year)
+    url = competitions_url(year)
     header = HEADERS.copy()
     header["Referer"] = COMPETITIONS_REFERER_URL
 
@@ -84,7 +84,7 @@ def get_tag(db: Session, tag_data: dict) -> type[CompetitionTag]:
     if not tag:
         raise ValueError(
             f"Tag '{tag_data['title']}' (ID: {tag_data['competitionTagId']}) not found in database. "
-            f"Please run 'python scripts/db/sync_competition_tags.py' first."
+            f"Please run 'python -m app.jobs.sync_competition_tags' first."
         )
 
     return tag
