@@ -1,9 +1,9 @@
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.services.attendance_admin import get_season_for_date
 from app.models import (
     Attendance,
     CoachGroup,
@@ -30,8 +30,8 @@ from app.schemas.attendance import (
     WeekOut,
 )
 from app.schemas.attendance_admin import SeasonOut
+from app.services.attendance_admin import get_season_for_date
 from app.services.errors import ServiceError
-from sqlalchemy import delete, select
 
 _PRAGUE = ZoneInfo("Europe/Prague")
 

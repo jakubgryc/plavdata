@@ -4,10 +4,10 @@ import math
 import random
 from dataclasses import asdict, dataclass
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Course, Discipline, PersonalBest, Swimmer
-from sqlalchemy import select
 from app.services.errors import ServiceError
 
 

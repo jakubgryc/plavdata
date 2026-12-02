@@ -41,7 +41,7 @@ class Group(Base):
     # userGroupId null) instead of group-wide, and skips the GroupToUsers copy.
     is_morning_group: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
 
-    swimmers: Mapped[list["Swimmer"]] = relationship(back_populates="group_rel")
+    swimmers: Mapped[list[Swimmer]] = relationship(back_populates="group_rel")
 
 
 class Swimmer(Base):
@@ -63,11 +63,11 @@ class Swimmer(Base):
     # set in the admin swimmer center). NULL = swimmer is not synced to Yarmill.
     yarmill_user_id: Mapped[int | None]
 
-    group_rel: Mapped["Group | None"] = relationship(back_populates="swimmers")
-    personal_bests: Mapped[list["PersonalBest"]] = relationship(
+    group_rel: Mapped[Group | None] = relationship(back_populates="swimmers")
+    personal_bests: Mapped[list[PersonalBest]] = relationship(
         back_populates="swimmer", cascade="all, delete-orphan"
     )
-    results: Mapped[list["Result"]] = relationship(
+    results: Mapped[list[Result]] = relationship(
         back_populates="swimmer", cascade="all, delete-orphan"
     )
 
@@ -96,14 +96,14 @@ class Result(Base):
     points: Mapped[int | None]
     age_at_result: Mapped[int | None]
 
-    discipline: Mapped["Discipline | None"] = relationship()
-    course: Mapped["Course | None"] = relationship()
-    swimmer: Mapped["Swimmer | None"] = relationship(back_populates="results")
-    club_record: Mapped[list["ClubRecord"]] = relationship(
+    discipline: Mapped[Discipline | None] = relationship()
+    course: Mapped[Course | None] = relationship()
+    swimmer: Mapped[Swimmer | None] = relationship(back_populates="results")
+    club_record: Mapped[list[ClubRecord]] = relationship(
         back_populates="result",
         cascade="all, delete-orphan",
     )
-    competition: Mapped["Competition | None"] = relationship()
+    competition: Mapped[Competition | None] = relationship()
 
     __table_args__ = (
         Index("idx_swimmer_pb_lookup", "swimmer_id", "discipline_id", "course_id", "time"),
@@ -125,9 +125,9 @@ class PersonalBest(Base):
     competition_location: Mapped[str | None]
     date: Mapped[datetime.date]
 
-    discipline: Mapped["Discipline | None"] = relationship()
-    course: Mapped["Course | None"] = relationship()
-    swimmer: Mapped["Swimmer | None"] = relationship(back_populates="personal_bests")
+    discipline: Mapped[Discipline | None] = relationship()
+    course: Mapped[Course | None] = relationship()
+    swimmer: Mapped[Swimmer | None] = relationship(back_populates="personal_bests")
 
 
 class AgeCategory(Base):
@@ -150,8 +150,8 @@ class ClubRecord(Base):
         UniqueConstraint("result_id", "age_category_id", name="uix_result_age_category"),
     )
 
-    result: Mapped["Result"] = relationship(back_populates="club_record")
-    age_category: Mapped["AgeCategory"] = relationship()
+    result: Mapped[Result] = relationship(back_populates="club_record")
+    age_category: Mapped[AgeCategory] = relationship()
 
 
 class ApiSync(Base):

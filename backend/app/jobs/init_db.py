@@ -1,17 +1,17 @@
-import logging
 import argparse
 import json
+import logging
 from datetime import datetime
 from pathlib import Path
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.constants import DISTANCES, STROKE_CODES, STROKE_TITLES
-from app.db import Base, SessionLocal, engine
-from app.models import AgeCategory, ApiSync, Course, Discipline, Swimmer
-from app.integrations.csps.config import DATA_DIR
 from app.core.logging import configure_cli_logging
-from sqlalchemy import select
+from app.db import Base, SessionLocal, engine
+from app.integrations.csps.config import DATA_DIR
+from app.models import AgeCategory, ApiSync, Course, Discipline, Swimmer
 
 logger = logging.getLogger(__name__)
 
@@ -60,10 +60,10 @@ def init_static_tables(db: Session):
     for title, code in zip(STROKE_TITLES, STROKE_CODES):
         for distance in DISTANCES:
             if (
-                code == "O"
-                and distance not in [100, 200, 400]
-                or code in ["Z", "M", "P"]
-                and distance not in [50, 100, 200]
+                (code == "O"
+                and distance not in [100, 200, 400])
+                or (code in ["Z", "M", "P"]
+                and distance not in [50, 100, 200])
             ):
                 continue
             disciplines.append(

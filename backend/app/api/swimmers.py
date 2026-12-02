@@ -4,6 +4,10 @@ from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import contains_eager, joinedload
 
+from app.core.deps import DbSession
+from app.models import Group, Swimmer
+from app.schemas.profile import SwimmerProfileResponse
+from app.schemas.swimmers import BaseSwimmerOut, GroupedSwimmersOut, SwimmerSearchResult
 from app.services.swimmer_profile import (
     get_swimmer_basic_info,
     get_swimmer_club_records,
@@ -16,10 +20,6 @@ from app.services.swimmer_profile import (
     get_swimmer_stats,
     get_swimmer_top_results,
 )
-from app.core.deps import DbSession
-from app.models import Group, Swimmer
-from app.schemas.profile import SwimmerProfileResponse
-from app.schemas.swimmers import BaseSwimmerOut, GroupedSwimmersOut, SwimmerSearchResult
 
 router = APIRouter(
     prefix="/swimmers",

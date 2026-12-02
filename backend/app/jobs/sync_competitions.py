@@ -7,12 +7,12 @@ from datetime import date, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.logging import configure_cli_logging
 from app.db import Base, SessionLocal, engine
 from app.integrations.csps import client
 from app.integrations.csps.schemas import CspsCompetition, CspsCompetitionTag
 from app.jobs.utils import wait_random
 from app.models import Competition, CompetitionTag
-from app.core.logging import configure_cli_logging
 
 logger = logging.getLogger(__name__)
 
@@ -175,7 +175,7 @@ async def sync_competitions_generator(year: int | None = None, month_from: int |
             yield {
                 "status": "error",
                 "synced_count": total_added,
-                "message": f"Chyba u roku {y}: {str(e)}",
+                "message": f"Chyba u roku {y}: {e!s}",
             }
             return
 

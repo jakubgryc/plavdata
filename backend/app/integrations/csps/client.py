@@ -3,13 +3,13 @@ from typing import Any
 import requests
 
 from app.integrations.csps import urls
+from app.integrations.csps.config import HEADERS
 from app.integrations.csps.schemas import (
     CspsCompetition,
     CspsCompetitionTag,
     CspsResultsPage,
     CspsUserProfile,
 )
-from app.integrations.csps.config import HEADERS
 
 
 def _get_json(url: str, referer: str, timeout: float) -> Any:

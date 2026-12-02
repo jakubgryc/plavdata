@@ -2,12 +2,12 @@ from datetime import date
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.services.competition import get_competition_detail, list_competitions
 from app.core.deps import DbSession
 from app.schemas.competitions import (
     CompetitionDetailResponse,
     CompetitionListItemOut,
 )
+from app.services.competition import get_competition_detail, list_competitions
 
 router = APIRouter(
     prefix="/competitions",

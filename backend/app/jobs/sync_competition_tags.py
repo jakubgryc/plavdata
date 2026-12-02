@@ -1,15 +1,15 @@
-import logging
 import argparse
+import logging
 
 import requests
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.logging import configure_cli_logging
 from app.db import Base, SessionLocal, engine
+from app.integrations.csps.config import HEADERS
 from app.integrations.csps.urls import COMPETITION_TAGS_API_URL, COMPETITIONS_REFERER_URL
 from app.models import CompetitionTag
-from app.integrations.csps.config import HEADERS
-from app.core.logging import configure_cli_logging
-from sqlalchemy import select
 
 logger = logging.getLogger(__name__)
 

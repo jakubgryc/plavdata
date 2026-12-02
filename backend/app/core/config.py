@@ -32,7 +32,7 @@ class Settings(BaseSettings):
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
     @model_validator(mode="after")
-    def require_secret_key_outside_development(self) -> "Settings":
+    def require_secret_key_outside_development(self) -> Settings:
         if self.env != "development" and not self.secret_key:
             raise ValueError("SECRET_KEY environment variable must be set in production")
         return self

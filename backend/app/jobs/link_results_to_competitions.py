@@ -1,10 +1,11 @@
 import logging
+
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.logging import configure_cli_logging
 from app.db import SessionLocal
 from app.models import Competition, Course, Result
-from app.core.logging import configure_cli_logging
-from sqlalchemy import select
 
 logger = logging.getLogger(__name__)
 

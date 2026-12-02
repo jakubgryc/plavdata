@@ -1,13 +1,13 @@
-import logging
 import argparse
+import logging
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.constants import DNF_THRESHOLD
+from app.core.logging import configure_cli_logging
 from app.db import Base, SessionLocal, engine
 from app.models import PersonalBest, Result
-from app.core.logging import configure_cli_logging
-from sqlalchemy import select
 
 logger = logging.getLogger(__name__)
 

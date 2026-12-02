@@ -22,7 +22,7 @@ class CompetitionTag(Base):
     title: Mapped[str]
     key: Mapped[str]
 
-    competitions: Mapped[list["Competition"]] = relationship(
+    competitions: Mapped[list[Competition]] = relationship(
         secondary=competition_tag_association, back_populates="tags"
     )
 
@@ -54,6 +54,6 @@ class Competition(Base):
     irregular_pool: Mapped[bool | None] = mapped_column(default=False)
     masters: Mapped[bool | None] = mapped_column(default=False)
 
-    tags: Mapped[list["CompetitionTag"]] = relationship(
+    tags: Mapped[list[CompetitionTag]] = relationship(
         secondary=competition_tag_association, back_populates="competitions"
     )

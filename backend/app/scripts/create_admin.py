@@ -6,12 +6,12 @@ Usage: python -m app.scripts.create_admin
 import sys
 from getpass import getpass
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import get_password_hash
 from app.db import SessionLocal
 from app.models import User
-from sqlalchemy import select
 
 
 def create_admin_user(username: str, password: str) -> None:

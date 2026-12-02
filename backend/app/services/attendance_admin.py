@@ -1,6 +1,7 @@
 import re
 from datetime import date
 
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -26,7 +27,6 @@ from app.schemas.attendance_admin import (
     SeasonOut,
 )
 from app.services.errors import ServiceError
-from sqlalchemy import delete, select
 
 _TIME_RE = re.compile(r"^\d{2}:\d{2}$")
 

@@ -2,8 +2,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.constants import EXCLUDED_COMPETITION_LOCATIONS
-from app.services.common import build_result_entry, fetch_club_record_ids
 from app.models import Competition, Discipline, Result, Swimmer
+from app.services.common import build_result_entry, fetch_club_record_ids
 
 
 def _fetch_competition_rows(db: Session, competition_id: int):

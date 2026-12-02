@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Query
 
-from app.services.stats import PeriodType, get_dashboard_stats
 from app.core.deps import DbSession
 from app.schemas.stats import DashboardStats
+from app.services.stats import PeriodType, get_dashboard_stats
 
 router = APIRouter(
     prefix="/stats",

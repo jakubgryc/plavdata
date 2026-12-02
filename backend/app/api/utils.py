@@ -1,17 +1,17 @@
 from fastapi import APIRouter, HTTPException, Request
 
 from app.api.limiter import limiter
-from app.services.relay import (
-    calculate_best_freestyle_relay,
-    calculate_best_medley_relay,
-    calculate_equal_relays,
-)
 from app.core.deps import DbSession
 from app.schemas.relay import (
     BestRelayRequest,
     BestRelayResponse,
     EqualRelaysRequest,
     EqualRelaysResponse,
+)
+from app.services.relay import (
+    calculate_best_freestyle_relay,
+    calculate_best_medley_relay,
+    calculate_equal_relays,
 )
 
 router = APIRouter(

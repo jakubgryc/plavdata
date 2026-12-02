@@ -1,11 +1,12 @@
 import logging
+
 from sqlalchemy import func, select
 
 from app.constants import DNF_THRESHOLD, EXCLUDED_COMPETITION_LOCATIONS
+from app.core.logging import configure_cli_logging
 from app.db import SessionLocal
 from app.domain.record_rules import EXCLUDED_DISCIPLINE_COURSES, RECORD_DISCIPLINES
 from app.models import AgeCategory, ClubRecord, Course, Discipline, Result, Swimmer
-from app.core.logging import configure_cli_logging
 
 logger = logging.getLogger(__name__)
 

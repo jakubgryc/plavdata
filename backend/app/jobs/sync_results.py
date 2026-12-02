@@ -9,13 +9,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.constants import DEFAULT_AFTER_DATE, GENDERS
+from app.core.logging import configure_cli_logging
 from app.db import Base, SessionLocal, engine
 from app.integrations.csps import client
 from app.integrations.csps.profile import get_swimmer_profile, parse_swimmer_data
 from app.integrations.csps.schemas import CspsResult
 from app.jobs.utils import wait_random
 from app.models import Course, Discipline, Result, Swimmer
-from app.core.logging import configure_cli_logging
 
 logger = logging.getLogger(__name__)
 
@@ -193,7 +193,7 @@ async def _sync_results_events(db: Session, after_date: str, before_date: str):
             yield {
                 "status": "error",
                 "synced_count": total_added,
-                "message": f"Chyba u {current_code}: {str(e)}",
+                "message": f"Chyba u {current_code}: {e!s}",
             }
             return
 

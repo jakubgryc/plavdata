@@ -12,9 +12,11 @@ from sqlalchemy import asc, desc, func, select
 from sqlalchemy.orm import Session
 
 from app.auth import get_password_hash
-from app.services.update_club_records import update_club_records
-from app.services.update_personal_bests import update_personal_bests
 from app.core.deps import AdminUser, CurrentUser, DbSession
+from app.jobs.calculate_improvements import calculate_improvements
+from app.jobs.link_results_to_competitions import link_results_to_competitions
+from app.jobs.sync_competitions import sync_competitions_generator
+from app.jobs.sync_results import sync_results_generator
 from app.models import Group, Swimmer, Training, User, UserRole
 from app.schemas.admin import (
     AdminUserOut,
@@ -27,10 +29,8 @@ from app.schemas.admin import (
     UpdateSwimmerRequest,
 )
 from app.services.email import generate_password, send_email
-from app.jobs.calculate_improvements import calculate_improvements
-from app.jobs.link_results_to_competitions import link_results_to_competitions
-from app.jobs.sync_competitions import sync_competitions_generator
-from app.jobs.sync_results import sync_results_generator
+from app.services.update_club_records import update_club_records
+from app.services.update_personal_bests import update_personal_bests
 
 router = APIRouter(tags=["admin"], prefix="/admin")
 
@@ -263,7 +263,7 @@ def sync_results_action(
             error_data = {
                 "status": "error",
                 "synced_count": 0,
-                "message": f"Kritická chyba serveru: {str(e)}",
+                "message": f"Kritická chyba serveru: {e!s}",
             }
             yield f"data: {json.dumps(error_data)}\n\n"
 
@@ -293,7 +293,7 @@ def sync_competitions_action(
             error_data = {
                 "status": "error",
                 "synced_count": 0,
-                "message": f"Kritická chyba serveru: {str(e)}",
+                "message": f"Kritická chyba serveru: {e!s}",
             }
             yield f"data: {json.dumps(error_data)}\n\n"
 

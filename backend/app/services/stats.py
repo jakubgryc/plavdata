@@ -6,7 +6,6 @@ from sqlalchemy.orm import Session
 
 from app.constants import DNF_THRESHOLD, EXCLUDED_COMPETITION_LOCATIONS
 from app.domain.record_rules import EXCLUDED_DISCIPLINE_COURSES, RECORD_DISCIPLINES
-from app.schemas.stats import DashboardMetrics, DashboardStats, MetricPair
 from app.models import (
     AgeCategory,
     Course,
@@ -15,6 +14,7 @@ from app.models import (
     Result,
     Swimmer,
 )
+from app.schemas.stats import DashboardMetrics, DashboardStats, MetricPair
 
 
 class PeriodType(StrEnum):

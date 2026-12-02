@@ -9,9 +9,9 @@ persisted.
 
 from datetime import date, timedelta
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.services.attendance_admin import get_season_for_date
 from app.integrations.yarmill.client import YarmillClient, YarmillError
 from app.integrations.yarmill.constants import (
     YarmillActivityItem,
@@ -35,7 +35,7 @@ from app.schemas.yarmill import (
     SyncPlanRequest,
     SyncPlanResponse,
 )
-from sqlalchemy import select
+from app.services.attendance_admin import get_season_for_date
 
 
 class YarmillSyncError(Exception):

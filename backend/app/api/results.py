@@ -6,11 +6,6 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.orm import contains_eager
 
 from app.constants import EXCLUDED_COMPETITION_LOCATIONS
-from app.services.results import (
-    get_club_records,
-    get_record_holders,
-    get_record_progression,
-)
 from app.core.deps import DbSession
 from app.models import Course, Discipline, Result, Swimmer
 from app.schemas.common import CourseOut, DisciplineOut
@@ -25,6 +20,11 @@ from app.schemas.results import (
     SwimmerResultRowOut,
 )
 from app.schemas.swimmers import SwimmerOut
+from app.services.results import (
+    get_club_records,
+    get_record_holders,
+    get_record_progression,
+)
 
 router = APIRouter(
     prefix="/results",
