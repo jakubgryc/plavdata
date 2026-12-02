@@ -85,6 +85,8 @@ async def get_import_sources(
     """
     Return groups (excluding exclude_group_id) that have a saved training
     on the given date and are accessible to the caller.
+    Admins see all groups with a schedule that season; coaches see only
+    their CoachGroup-assigned groups.
     """
     return attendance_service.get_import_sources(db, current_user, date, exclude_group_id)
 
