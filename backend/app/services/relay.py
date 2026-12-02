@@ -4,11 +4,11 @@ import math
 import random
 from dataclasses import asdict, dataclass
 
-from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.models import Course, Discipline, PersonalBest, Swimmer
 from sqlalchemy import select
+from app.services.errors import ServiceError
 
 
 @dataclass
@@ -97,7 +97,7 @@ def calculate_best_freestyle_relay(swimmer_ids: list[int], db: Session) -> list[
             swimmer_lookup[sid].time = min(swimmer_lookup[sid].time, pb.time)
 
     if len(swimmer_lookup) < 4:
-        raise HTTPException(status_code=400, detail="Not enough 50 free times")
+        raise ServiceError("Not enough 50 free times", 400)
 
     # 3. INITIALIZE HEAP
     # We store (-total_time, counter, total_time, relay_swimmers)
@@ -244,7 +244,7 @@ def calculate_equal_relays(
 
     ## This function was implementede with the help of Copilot
     if num_relays < 2:
-        raise HTTPException(status_code=400, detail="Need at least 2 relays")
+        raise ServiceError("Need at least 2 relays", 400)
 
     # 1. FETCH ALL 50K FREESTYLE PBs IN ONE QUERY
     pbs = db.execute(
@@ -258,7 +258,7 @@ def calculate_equal_relays(
     ).all()
 
     if not pbs:
-        raise HTTPException(status_code=400, detail="No swimmers have 50K freestyle PBs")
+        raise ServiceError("No swimmers have 50K freestyle PBs", 400)
 
     # 2. BUILD SWIMMER DATA STRUCTURE
     swimmers_data: list[SwimmerInfo] = []
