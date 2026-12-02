@@ -165,8 +165,17 @@ def iter_results_sync(
         wait_random(0.3, 0.6)
 
 
-async def sync_results_generator(db: Session, after_date: str, before_date: str):
-    """Async generator that yields live updates for SSE."""
+async def sync_results_generator(after_date: str, before_date: str):
+    """Async generator that yields live updates for SSE. Owns its session."""
+    db = SessionLocal()
+    try:
+        async for update in _sync_results_events(db, after_date, before_date):
+            yield update
+    finally:
+        db.close()
+
+
+async def _sync_results_events(db: Session, after_date: str, before_date: str):
     yield {
         "status": "syncing",
         "synced_count": 0,

@@ -246,7 +246,6 @@ def update_swimmer(
 
 @router.post("/sync/results")
 def sync_results_action(
-    db: DbSession,
     request: SyncResultsRequest,
     _current_user: AdminUser,
 ):
@@ -257,7 +256,7 @@ def sync_results_action(
 
     async def event_publisher():
         try:
-            async for update in sync_results_generator(db, request.after_date, request.before_date):
+            async for update in sync_results_generator(request.after_date, request.before_date):
                 # SSE format requires "data: " prefix and two newlines at the end
                 yield f"data: {json.dumps(update)}\n\n"
         except Exception as e:
