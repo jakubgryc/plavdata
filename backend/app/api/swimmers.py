@@ -1,8 +1,8 @@
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import func, or_
-from sqlalchemy.orm import Session, contains_eager, joinedload
+from sqlalchemy.orm import contains_eager, joinedload
 
 from app.services.swimmer_profile import (
     get_swimmer_basic_info,
@@ -16,7 +16,7 @@ from app.services.swimmer_profile import (
     get_swimmer_stats,
     get_swimmer_top_results,
 )
-from app.db import get_db
+from app.core.deps import DbSession
 from app.models import Group, Swimmer
 from app.schemas.profile import SwimmerProfileResponse
 from app.schemas.swimmers import BaseSwimmerOut, GroupedSwimmersOut, SwimmerSearchResult
@@ -34,7 +34,7 @@ VIEW_VISIBILITY_FLAGS = {
 
 
 @router.get("", response_model=list[BaseSwimmerOut])
-async def get_swimmers(db: Session = Depends(get_db)):
+def get_swimmers(db: DbSession):
     """Get all swimmers that belong to a group."""
     swimmers = (
         db.query(Swimmer)
@@ -46,11 +46,11 @@ async def get_swimmers(db: Session = Depends(get_db)):
 
 
 @router.get("/grouped", response_model=list[GroupedSwimmersOut])
-async def get_swimmers_grouped(
+def get_swimmers_grouped(
+    db: DbSession,
     view: Literal["relay_builder", "comparison"] = Query(
         ..., description="Public view to list swimmers for"
     ),
-    db: Session = Depends(get_db),
 ):
     """
     Get swimmers visible in the given view, grouped by their group.
@@ -85,7 +85,7 @@ async def get_swimmers_grouped(
 
 
 @router.get("/{swimmer_id}/profile", response_model=SwimmerProfileResponse)
-async def get_swimmer_profile(swimmer_id: int, db: Session = Depends(get_db)):
+def get_swimmer_profile(swimmer_id: int, db: DbSession):
     """Get comprehensive profile information for a swimmer."""
     basic_info = get_swimmer_basic_info(db, swimmer_id)
     if not basic_info:
@@ -116,9 +116,9 @@ async def get_swimmer_profile(swimmer_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/search", response_model=list[SwimmerSearchResult])
-async def search_swimmers(
+def search_swimmers(
+    db: DbSession,
     query: str = Query(..., min_length=1, description="Search query for swimmer name or surname"),
-    db: Session = Depends(get_db),
 ):
     """
     Search swimmers by name or surname. Returns matching swimmers for autocomplete.

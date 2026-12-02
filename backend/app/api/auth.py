@@ -5,24 +5,14 @@ Authentication API endpoints.
 import logging
 import re
 from datetime import timedelta
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from fastapi.concurrency import run_in_threadpool
+from fastapi import APIRouter, HTTPException, Request, Response, status
 from sqlalchemy import func, or_
-from sqlalchemy.orm import Session
 
 from app.api.limiter import limiter
-from app.auth import (
-    ACCESS_TOKEN_EXPIRE_MINUTES,
-    authenticate_user,
-    create_access_token,
-    get_current_user,
-    get_password_hash,
-    verify_password,
-)
+from app.auth import ACCESS_TOKEN_EXPIRE_MINUTES, authenticate_user, create_access_token, get_password_hash, verify_password
 from app.core.config import get_settings
-from app.db import get_db
+from app.core.deps import CurrentUser, DbSession
 from app.models import User
 from app.schemas.auth import (
     ChangePasswordRequest,
@@ -41,7 +31,7 @@ router = APIRouter(tags=["auth"])
 
 @router.post("/auth/login", response_model=LoginResponse)
 @limiter.limit("10/minute")
-async def login(login_data: LoginRequest, request: Request, db: Session = Depends(get_db)):
+def login(login_data: LoginRequest, request: Request, db: DbSession):
     """
     Authenticate user and return JWT token.
     """
@@ -85,7 +75,7 @@ async def login(login_data: LoginRequest, request: Request, db: Session = Depend
 
 
 @router.get("/auth/me", response_model=UserResponse)
-async def get_me(current_user: Annotated[User, Depends(get_current_user)]):
+def get_me(current_user: CurrentUser):
     """
     Get current authenticated user info.
     """
@@ -94,7 +84,7 @@ async def get_me(current_user: Annotated[User, Depends(get_current_user)]):
 
 @router.post("/auth/register", status_code=status.HTTP_201_CREATED)
 @limiter.limit("5/hour")
-async def register(data: RegisterRequest, request: Request, db: Session = Depends(get_db)):
+def register(data: RegisterRequest, request: Request, db: DbSession):
     """
     Register a new user account. Sends password via email if successful.
     """
@@ -151,7 +141,7 @@ async def register(data: RegisterRequest, request: Request, db: Session = Depend
     )
 
     try:
-        await run_in_threadpool(send_email, data.email, subject, body)
+        send_email(data.email, subject, body)
     except Exception:
         logger.exception("Failed to send registration email")
         raise HTTPException(
@@ -172,8 +162,7 @@ async def register(data: RegisterRequest, request: Request, db: Session = Depend
         )
         for addr in [a.strip() for a in admin_notify.split(",") if a.strip()]:
             try:
-                await run_in_threadpool(
-                    send_email, addr, "plavdata: nová registrace trenéra", notify_body
+                send_email(addr, "plavdata: nová registrace trenéra", notify_body
                 )
             except Exception:
                 logger.exception("Failed to send admin registration notification to %s", addr)
@@ -182,10 +171,10 @@ async def register(data: RegisterRequest, request: Request, db: Session = Depend
 
 
 @router.post("/auth/change-password", status_code=status.HTTP_204_NO_CONTENT)
-async def change_password(
+def change_password(
     data: ChangePasswordRequest,
-    current_user: Annotated[User, Depends(get_current_user)],
-    db: Session = Depends(get_db),
+    current_user: CurrentUser,
+    db: DbSession,
 ):
     """
     Change password for the current authenticated user.
@@ -213,8 +202,8 @@ async def change_password(
 
 @router.post("/auth/forgot-password")
 @limiter.limit("5/hour")
-async def forgot_password(
-    data: ForgotPasswordRequest, request: Request, db: Session = Depends(get_db)
+def forgot_password(
+    data: ForgotPasswordRequest, request: Request, db: DbSession
 ):
     """
     Reset password by email. Always returns the same generic response
@@ -243,7 +232,7 @@ async def forgot_password(
     )
 
     try:
-        await run_in_threadpool(send_email, user.email, subject, body)
+        send_email(user.email, subject, body)
     except Exception:
         # Restore old hash so user is not locked out with an unknown password.
         # Return the same generic response to avoid leaking email existence

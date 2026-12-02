@@ -1,11 +1,11 @@
 from collections import defaultdict
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import case
-from sqlalchemy.orm import Session, contains_eager, joinedload
+from sqlalchemy.orm import contains_eager, joinedload
 
 from app.constants import DISCIPLINE_ORDER
-from app.db import get_db
+from app.core.deps import DbSession
 from app.models import Course, Discipline, Group, PersonalBest, Swimmer
 from app.schemas.personal_bests import (
     PBGroupOut,
@@ -34,7 +34,7 @@ def discipline_case():
 
 
 @router.post("", response_model=list[PersonalBestOut])
-async def get_personal_bests(payload: PersonalBestFilter, db: Session = Depends(get_db)):
+def get_personal_bests(payload: PersonalBestFilter, db: DbSession):
     """Get personal bests filtered by swimmer IDs, discipline IDs, and course length."""
     swimmer_ids = payload.swimmer_ids
     discipline_ids = payload.discipline_ids
@@ -70,7 +70,7 @@ async def get_personal_bests(payload: PersonalBestFilter, db: Session = Depends(
 
 
 @router.get("/groups", response_model=list[PBGroupOut])
-async def get_personal_bests_groups(db: Session = Depends(get_db)):
+def get_personal_bests_groups(db: DbSession):
     """
     Get groups that have at least one swimmer visible in the personal bests view.
     Used to render the group tabs on the personal bests page.
@@ -87,10 +87,10 @@ async def get_personal_bests_groups(db: Session = Depends(get_db)):
 
 
 @router.get("/grouped", response_model=list[SwimmerPersonalBestOut])
-async def get_personal_bests_by_group(
+def get_personal_bests_by_group(
+    db: DbSession,
     group_id: int,
     course: int | None = Query(25, description="Course length (25 or 50)"),
-    db: Session = Depends(get_db),
 ):
     """
     Get personal bests for a specific group.
@@ -161,7 +161,7 @@ async def get_personal_bests_by_group(
 
 
 @router.get("/swimmer/{swimmer_id}")
-async def get_personal_bests_by_swimmer(swimmer_id: int, db: Session = Depends(get_db)):
+def get_personal_bests_by_swimmer(swimmer_id: int, db: DbSession):
     """
     Get personal bests for a specific swimmer.
     """
@@ -175,8 +175,8 @@ async def get_personal_bests_by_swimmer(swimmer_id: int, db: Session = Depends(g
 
 
 @router.get("/swimmer/{swimmer_id}/discipline/{discipline_id}")
-async def get_personal_best_by_discipline(
-    swimmer_id: int, discipline_id: int, db: Session = Depends(get_db)
+def get_personal_best_by_discipline(
+    swimmer_id: int, discipline_id: int, db: DbSession
 ):
     """
     Get personal best for a specific swimmer and discipline.
@@ -205,8 +205,8 @@ async def get_personal_best_by_discipline(
 
 
 @router.get("/swimmer/{swimmer_id}/discipline/{discipline_id}/course/{course}")
-async def get_personal_best_by_discipline_and_course(
-    swimmer_id: int, discipline_id: int, course: int, db: Session = Depends(get_db)
+def get_personal_best_by_discipline_and_course(
+    swimmer_id: int, discipline_id: int, course: int, db: DbSession
 ):
     """
     Get personal best for a specific swimmer, discipline, and course.

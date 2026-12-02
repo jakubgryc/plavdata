@@ -1,10 +1,9 @@
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, HTTPException, Query
 
 from app.services.competition import get_competition_detail, list_competitions
-from app.db import get_db
+from app.core.deps import DbSession
 from app.schemas.competitions import (
     CompetitionDetailResponse,
     CompetitionListItemOut,
@@ -21,9 +20,9 @@ router = APIRouter(
     summary="List competitions with club swimmer results for a given year",
     response_model=list[CompetitionListItemOut],
 )
-async def get_competitions(
+def get_competitions(
+    db: DbSession,
     year: int = Query(default=None, description="Filter by year (defaults to current year)"),
-    db: Session = Depends(get_db),
 ):
     """Return competitions for the given year where club swimmers have results, ordered newest first."""
     if year is None:
@@ -36,9 +35,9 @@ async def get_competitions(
     summary="Get competition detail",
     response_model=CompetitionDetailResponse,
 )
-async def get_competition(
+def get_competition(
+    db: DbSession,
     competition_id: int,
-    db: Session = Depends(get_db),
 ):
     """Return full detail for a competition including all club swimmer results."""
     data = get_competition_detail(db, competition_id)

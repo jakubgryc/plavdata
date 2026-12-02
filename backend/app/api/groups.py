@@ -2,14 +2,10 @@
 Admin API endpoints for managing groups.
 """
 
-from typing import Annotated
 
-from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
+from fastapi import APIRouter
 
-from app.auth import get_current_admin, get_current_user
-from app.db import get_db
-from app.models import User
+from app.core.deps import AdminUser, CurrentUser, DbSession
 from app.schemas.groups import (
     CreateGroupRequest,
     GroupDetail,
@@ -24,9 +20,9 @@ router = APIRouter(tags=["admin"], prefix="/admin/groups")
 
 
 @router.get("", response_model=list[GroupOut])
-async def get_all_groups(
-    _current_user: Annotated[User, Depends(get_current_user)],
-    db: Session = Depends(get_db),
+def get_all_groups(
+    _current_user: CurrentUser,
+    db: DbSession,
 ):
     """
     Get all groups with swimmer counts.
@@ -36,10 +32,10 @@ async def get_all_groups(
 
 
 @router.patch("/reorder")
-async def reorder_groups(
+def reorder_groups(
     reorder_data: ReorderGroupsRequest,
-    _current_user: Annotated[User, Depends(get_current_admin)],
-    db: Session = Depends(get_db),
+    _current_user: AdminUser,
+    db: DbSession,
 ):
     """
     Set the display order of all groups at once.
@@ -51,10 +47,10 @@ async def reorder_groups(
 
 
 @router.get("/{group_id}", response_model=GroupDetail)
-async def get_group_detail(
+def get_group_detail(
     group_id: int,
-    _current_user: Annotated[User, Depends(get_current_user)],
-    db: Session = Depends(get_db),
+    _current_user: CurrentUser,
+    db: DbSession,
 ):
     """
     Get detailed information about a group.
@@ -64,10 +60,10 @@ async def get_group_detail(
 
 
 @router.get("/{group_id}/swimmers", response_model=list[SwimmerInGroup])
-async def get_group_swimmers(
+def get_group_swimmers(
     group_id: int,
-    _current_user: Annotated[User, Depends(get_current_user)],
-    db: Session = Depends(get_db),
+    _current_user: CurrentUser,
+    db: DbSession,
 ):
     """
     Get all swimmers in a group.
@@ -77,10 +73,10 @@ async def get_group_swimmers(
 
 
 @router.post("", response_model=GroupOut)
-async def create_group(
+def create_group(
     create_data: CreateGroupRequest,
-    _current_user: Annotated[User, Depends(get_current_admin)],
-    db: Session = Depends(get_db),
+    _current_user: AdminUser,
+    db: DbSession,
 ):
     """
     Create a new group.
@@ -90,11 +86,11 @@ async def create_group(
 
 
 @router.patch("/{group_id}", response_model=GroupOut)
-async def update_group(
+def update_group(
     group_id: int,
     update_data: UpdateGroupRequest,
-    _current_user: Annotated[User, Depends(get_current_admin)],
-    db: Session = Depends(get_db),
+    _current_user: AdminUser,
+    db: DbSession,
 ):
     """
     Update a group's information.
@@ -104,10 +100,10 @@ async def update_group(
 
 
 @router.delete("/{group_id}")
-async def delete_group(
+def delete_group(
     group_id: int,
-    _current_user: Annotated[User, Depends(get_current_admin)],
-    db: Session = Depends(get_db),
+    _current_user: AdminUser,
+    db: DbSession,
 ):
     """
     Delete a group.
@@ -119,11 +115,11 @@ async def delete_group(
 
 
 @router.delete("/{group_id}/swimmers/{swimmer_id}")
-async def remove_swimmer_from_group(
+def remove_swimmer_from_group(
     group_id: int,
     swimmer_id: int,
-    _current_user: Annotated[User, Depends(get_current_admin)],
-    db: Session = Depends(get_db),
+    _current_user: AdminUser,
+    db: DbSession,
 ):
     """
     Remove a swimmer from a group.

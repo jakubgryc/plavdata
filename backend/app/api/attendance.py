@@ -3,14 +3,10 @@ Coach-facing attendance API: context, day view/edit, week overview.
 """
 
 from datetime import date
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, HTTPException
 
-from app.auth import get_current_user
-from app.db import get_db
-from app.models import User
+from app.core.deps import CurrentUser, DbSession
 from app.schemas.attendance import (
     ContextOut,
     DayOut,
@@ -29,10 +25,10 @@ def _http_error(exc: ServiceError) -> HTTPException:
 
 
 @router.get("/context", response_model=ContextOut)
-async def get_context(
-    current_user: Annotated[User, Depends(get_current_user)],
+def get_context(
+    db: DbSession,
+    current_user: CurrentUser,
     date: date | None = None,
-    db: Session = Depends(get_db),
 ):
     """
     Return the current season and the groups visible to the user.
@@ -43,11 +39,11 @@ async def get_context(
 
 
 @router.get("/day", response_model=DayOut)
-async def get_day(
+def get_day(
+    db: DbSession,
     group_id: int,
     date: date,
-    current_user: Annotated[User, Depends(get_current_user)],
-    db: Session = Depends(get_db),
+    current_user: CurrentUser,
 ):
     """
     Return the day view for a single group: schedule slot, swimmer list,
@@ -60,10 +56,10 @@ async def get_day(
 
 
 @router.put("/day", response_model=DayOut)
-async def save_day(
+def save_day(
+    db: DbSession,
     payload: SaveDayIn,
-    current_user: Annotated[User, Depends(get_current_user)],
-    db: Session = Depends(get_db),
+    current_user: CurrentUser,
 ):
     """
     Create or update a training day: upsert the Training row and replace
@@ -76,11 +72,11 @@ async def save_day(
 
 
 @router.get("/import-sources", response_model=list[ImportSource])
-async def get_import_sources(
+def get_import_sources(
+    db: DbSession,
     date: date,
     exclude_group_id: int,
-    current_user: Annotated[User, Depends(get_current_user)],
-    db: Session = Depends(get_db),
+    current_user: CurrentUser,
 ):
     """
     Return groups (excluding exclude_group_id) that have a saved training
@@ -92,11 +88,11 @@ async def get_import_sources(
 
 
 @router.get("/week", response_model=WeekOut)
-async def get_week(
+def get_week(
+    db: DbSession,
     group_id: int,
     week_start: date,
-    current_user: Annotated[User, Depends(get_current_user)],
-    db: Session = Depends(get_db),
+    current_user: CurrentUser,
 ):
     """
     Return a Mon–Sun week overview for a group. Season is resolved per day

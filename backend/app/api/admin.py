@@ -2,22 +2,19 @@
 Admin API endpoints for managing swimmers.
 """
 
-import asyncio
 import json
 import logging
 from datetime import date
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.concurrency import run_in_threadpool
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy import asc, desc, func
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_admin, get_current_user, get_password_hash
+from app.auth import get_password_hash
 from app.services.update_club_records import update_club_records
 from app.services.update_personal_bests import update_personal_bests
-from app.db import get_db
+from app.core.deps import AdminUser, CurrentUser, DbSession
 from app.models import Group, Swimmer, Training, User
 from app.schemas.admin import (
     AdminUserOut,
@@ -39,7 +36,8 @@ router = APIRouter(tags=["admin"], prefix="/admin")
 
 
 @router.get("/swimmers", response_model=PaginatedSwimmersResponse)
-async def get_all_swimmers_admin(
+def get_all_swimmers_admin(
+    db: DbSession,
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
     search: str | None = None,
@@ -47,8 +45,7 @@ async def get_all_swimmers_admin(
     active_only: bool = Query(False),
     sort_by: str = Query("surname", pattern="^(surname|name|birth_year)$"),
     sort_order: str = Query("asc", pattern="^(asc|desc)$"),
-    current_user: Annotated[User, Depends(get_current_user)] = None,
-    db: Session = Depends(get_db),
+    current_user: CurrentUser = None,
 ):
     """
     Get paginated list of all swimmers for admin management.
@@ -156,10 +153,10 @@ def _update_single_swimmer(
 
 
 @router.patch("/swimmers/bulk")
-async def bulk_update_swimmers(
+def bulk_update_swimmers(
+    db: DbSession,
     bulk_request: BulkUpdateSwimmersRequest,
-    _current_user: Annotated[User, Depends(get_current_admin)],
-    db: Session = Depends(get_db),
+    _current_user: AdminUser,
 ):
     """
     Bulk update multiple swimmers in a single request.
@@ -198,11 +195,11 @@ async def bulk_update_swimmers(
 
 
 @router.patch("/swimmers/{swimmer_id}")
-async def update_swimmer(
+def update_swimmer(
+    db: DbSession,
     swimmer_id: int,
     update_data: UpdateSwimmerRequest,
-    _current_user: Annotated[User, Depends(get_current_admin)],
-    db: Session = Depends(get_db),
+    _current_user: AdminUser,
 ):
     """
     Update a swimmer's group and visibility flags.
@@ -248,10 +245,10 @@ async def update_swimmer(
 
 
 @router.post("/sync/results")
-async def sync_results_action(
+def sync_results_action(
+    db: DbSession,
     request: SyncResultsRequest,
-    _current_user: Annotated[User, Depends(get_current_admin)],
-    db: Session = Depends(get_db),
+    _current_user: AdminUser,
 ):
     """
     Triggers live syncing of results and streams the progress.
@@ -275,9 +272,9 @@ async def sync_results_action(
 
 
 @router.post("/sync/competitions")
-async def sync_competitions_action(
+def sync_competitions_action(
     request: SyncCompetitionsRequest,
-    _current_user: Annotated[User, Depends(get_current_admin)],
+    _current_user: AdminUser,
 ):
     """
     Triggers live syncing of competitions and streams the progress via SSE.
@@ -305,30 +302,30 @@ async def sync_competitions_action(
 
 
 @router.post("/sync/link-results")
-async def api_link_results(_current_user: Annotated[User, Depends(get_current_admin)]):
-    matched, unmatched = await asyncio.to_thread(link_results_to_competitions)
+def api_link_results(_current_user: AdminUser):
+    matched, unmatched = link_results_to_competitions()
     return {"message": f"Spárováno: {matched} výsledků | Nespárováno: {unmatched} výsledků."}
 
 
 @router.post("/sync/calculate-improvements")
-async def api_calc_improvements(
-    _current_user: Annotated[User, Depends(get_current_admin)],
+def api_calc_improvements(
+    _current_user: AdminUser,
 ):
-    await asyncio.to_thread(calculate_improvements)
+    calculate_improvements()
     return {"message": "Zlepšení a mezičasy byly úspěšně přepočítány."}
 
 
 @router.post("/sync/update-pbs")
-async def api_update_pbs(_current_user: Annotated[User, Depends(get_current_admin)]):
-    new_pbs, updated_pbs = await asyncio.to_thread(update_personal_bests, False)
+def api_update_pbs(_current_user: AdminUser):
+    new_pbs, updated_pbs = update_personal_bests(False)
     return {"message": f"Hotovo. Nových OR: {new_pbs}, Překonaných OR: {updated_pbs}."}
 
 
 @router.post("/sync/update-club-records")
-async def api_update_club_records(
-    _current_user: Annotated[User, Depends(get_current_admin)],
+def api_update_club_records(
+    _current_user: AdminUser,
 ):
-    await asyncio.to_thread(update_club_records)
+    update_club_records()
     return {"message": "Klubové rekordy byly úspěšně zkontrolovány a aktualizovány."}
 
 
@@ -340,10 +337,10 @@ logger = logging.getLogger(__name__)
 
 
 @router.get("/users", response_model=list[AdminUserOut])
-async def list_users(
-    _current_user: Annotated[User, Depends(get_current_admin)],
+def list_users(
+    db: DbSession,
+    _current_user: AdminUser,
     pending: bool | None = None,
-    db: Session = Depends(get_db),
 ):
     """
     List users. With pending=true returns inactive coaches awaiting approval;
@@ -362,10 +359,10 @@ async def list_users(
 
 
 @router.post("/users/{user_id}/approve", response_model=AdminUserOut)
-async def approve_user(
-    _current_user: Annotated[User, Depends(get_current_admin)],
+def approve_user(
+    db: DbSession,
+    _current_user: AdminUser,
     user_id: int,
-    db: Session = Depends(get_db),
 ):
     """Approve a pending coach (set is_active=True). Idempotent."""
     user = db.query(User).filter(User.id == user_id).first()
@@ -381,10 +378,10 @@ async def approve_user(
 
 
 @router.delete("/users/{user_id}", status_code=204)
-async def delete_user(
-    current_user: Annotated[User, Depends(get_current_admin)],
+def delete_user(
+    db: DbSession,
+    current_user: AdminUser,
     user_id: int,
-    db: Session = Depends(get_db),
 ):
     """Delete a non-admin user. Admins cannot delete themselves or other admins."""
     if user_id == current_user.id:
@@ -407,10 +404,10 @@ async def delete_user(
 
 
 @router.post("/users/{user_id}/reset-password")
-async def reset_password(
-    _current_user: Annotated[User, Depends(get_current_admin)],
+def reset_password(
+    db: DbSession,
+    _current_user: AdminUser,
     user_id: int,
-    db: Session = Depends(get_db),
 ):
     """
     Reset a non-admin user's password. Returns the new plain-text password
@@ -436,7 +433,7 @@ async def reset_password(
             f"Doporučujeme ho co nejdříve změnit.\n"
         )
         try:
-            await run_in_threadpool(send_email, user.email, subject, body)
+            send_email(user.email, subject, body)
         except Exception:
             logger.warning(
                 "Nepodařilo se odeslat email s novým heslem pro uživatele %s (id=%s).",
