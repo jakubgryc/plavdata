@@ -1,7 +1,8 @@
-import os
 from enum import IntEnum, StrEnum
 
-TARGET_CLUB = os.getenv("TARGET_CLUB")
+from app.core.config import get_settings
+
+TARGET_CLUB = get_settings().target_club
 STROKE_TITLES = ["Volný způsob", "Znak", "Prsa", "Motýlek", "Polohový závod"]
 STROKE_CODES = ["K", "Z", "P", "M", "O"]
 DISTANCES = [50, 100, 200, 400, 800, 1500]

@@ -20,6 +20,7 @@ from app.schemas.profile import (
 from app.schemas.swimmers import SwimmerBasicInfo
 from app.constants import DNF_THRESHOLD, EXCLUDED_COMPETITION_LOCATIONS
 from app.crud.common import build_result_entry, fetch_club_record_ids
+from app.domain.disciplines import to_display_code
 from app.models import (
     AgeCategory,
     ClubRecord,
@@ -389,7 +390,7 @@ def get_swimmer_club_records(db: Session, swimmer_id: int) -> list[SwimmerClubRe
                 "resultId": row.result_id,
                 "courseLength": row.course_length,
                 # display codes use VZ for freestyle, the DB stores K
-                "disciplineCode": row.discipline_code.replace(" K", " VZ"),
+                "disciplineCode": to_display_code(row.discipline_code),
                 "ageCategories": [],
                 "time": row.time,
                 "date": row.date,
@@ -505,7 +506,7 @@ def get_swimmer_record_chances(db: Session, swimmer_id: int) -> list[RecordChanc
         chances.append(
             RecordChanceOut(
                 course_length=row.course_length,
-                discipline_code=row.discipline_code.replace(" K", " VZ"),
+                discipline_code=to_display_code(row.discipline_code),
                 age_category=row.age_category,
                 max_age=row.max_age,
                 record_time=row.record_time,

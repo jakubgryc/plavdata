@@ -1,19 +1,16 @@
-import os
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.core.config import get_settings
+
 
 def register_middleware(app: FastAPI):
-    env = os.getenv("ENV", "production").lower()
+    settings = get_settings()
 
-    if env == "development":
+    if settings.env.lower() == "development":
         allowed_origins = ["*"]
     else:
-        cors_origins = os.getenv("CORS_ORIGINS", "")
-        allowed_origins = (
-            [o.strip() for o in cors_origins.split(",") if o.strip()] if cors_origins else []
-        )
+        allowed_origins = settings.cors_origin_list
 
     app.add_middleware(
         CORSMiddleware,

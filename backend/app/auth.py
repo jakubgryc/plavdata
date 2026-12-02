@@ -2,7 +2,6 @@
 Authentication utilities for JWT token handling and password hashing.
 """
 
-import os
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
@@ -14,19 +13,11 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.db import get_db
 from app.models import User
 
-# Configuration
-ENV = os.getenv("ENV", "development")
-
-if ENV == "development":
-    SECRET_KEY = os.getenv("SECRET_KEY", "dev_secret_key")
-else:
-    SECRET_KEY = os.getenv("SECRET_KEY")
-
-    if not SECRET_KEY:
-        raise RuntimeError("SECRET_KEY environment variable must be set in production")
+SECRET_KEY = get_settings().secret_key or "dev_secret_key"
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60
 

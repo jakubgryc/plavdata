@@ -1,20 +1,21 @@
 import logging
-import os
 import time
 
 import logging_loki
 from fastapi import FastAPI
 from starlette.requests import Request
 
-ENV_NAME = os.getenv("ENV_NAME", "local")
+from app.core.config import get_settings
+
+ENV_NAME = get_settings().env_name
 logger = logging.getLogger("plavdata")
 
 
 def setup_logging(app: FastAPI):
-    loki_enabled = os.getenv("LOKI_ENABLED", "false").lower() == "true"
+    settings = get_settings()
 
-    if loki_enabled:
-        loki_url = os.getenv("LOKI_URL")
+    if settings.loki_enabled:
+        loki_url = settings.loki_url
         if not loki_url:
             raise RuntimeError("LOKI_ENABLED is true but LOKI_URL is not set")
         try:

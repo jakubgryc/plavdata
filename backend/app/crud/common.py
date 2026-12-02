@@ -1,6 +1,8 @@
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
-from app.models import ClubRecord
+from app.domain.disciplines import DB_FREESTYLE_SUFFIX, DISPLAY_FREESTYLE_SUFFIX, to_display_code
+from app.models import ClubRecord, Discipline
 
 
 def fetch_club_record_ids(db: Session, result_ids: list[int]) -> set[int]:
@@ -10,21 +12,24 @@ def fetch_club_record_ids(db: Session, result_ids: list[int]) -> set[int]:
     return {r.result_id for r in rows}
 
 
+def display_code_expression(column=Discipline.code):
+    return case(
+        (
+            column.like(f"%{DB_FREESTYLE_SUFFIX}"),
+            func.replace(column, DB_FREESTYLE_SUFFIX, DISPLAY_FREESTYLE_SUFFIX),
+        ),
+        else_=column,
+    )
+
+
 def build_result_entry(row, club_records_ids: set[int]) -> dict:
     previous_best = row.time + abs(row.comparison_to_best)
     performance = (
         round(abs(row.comparison_to_best) / previous_best, 4) if previous_best > 0 else 0.0
     )
-    # Rename freestyle code K -> VZ
-    code_parts = row.discipline_code.upper().split()
-    display_code = (
-        f"{code_parts[0]} VZ"
-        if len(code_parts) == 2 and code_parts[1] == "K"
-        else row.discipline_code
-    )
     return {
         "discipline": row.discipline,
-        "discipline_code": display_code,
+        "discipline_code": to_display_code(row.discipline_code),
         "time": row.time,
         "points": row.points,
         "improvement": bool(row.improvement),

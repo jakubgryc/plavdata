@@ -3,7 +3,6 @@ Authentication API endpoints.
 """
 
 import logging
-import os
 import re
 from datetime import timedelta
 from typing import Annotated
@@ -22,6 +21,7 @@ from app.auth import (
     get_password_hash,
     verify_password,
 )
+from app.core.config import get_settings
 from app.db import get_db
 from app.models import User
 from app.schemas.auth import (
@@ -161,7 +161,7 @@ async def register(data: RegisterRequest, request: Request, db: Session = Depend
 
     # Notify admin(s) about the new registration (best effort — never fails
     # the registration itself; the coach email is already out).
-    admin_notify = os.getenv("ADMIN_NOTIFY_EMAIL", "").strip()
+    admin_notify = get_settings().admin_notify_email.strip()
     if admin_notify:
         notify_body = (
             "Nová registrace v plavdata:\n\n"

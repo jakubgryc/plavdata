@@ -8,12 +8,12 @@ Yarmill.md documents only ActivityItemID/UserID/Date. Confirm against a real
 browser request before first use.
 """
 
-import os
 import time
 from datetime import date
 
 import requests
 
+from app.core.config import get_settings
 from app.constants import (
     YarmillActivityItem,
     YarmillAttendanceItem,
@@ -59,7 +59,7 @@ class YarmillClient:
     """Thin wrapper over the four observed Yarmill endpoints."""
 
     def __init__(self, token: str):
-        base_url = os.getenv("YARMILL_API_BASE")
+        base_url = get_settings().yarmill_api_base
         if not base_url:
             raise YarmillError("YARMILL_API_BASE není nastaven.")
         if not token or not token.strip():

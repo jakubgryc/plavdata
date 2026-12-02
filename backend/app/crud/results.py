@@ -1,7 +1,9 @@
-from sqlalchemy import Integer, case, cast, desc, func
+from sqlalchemy import Integer, cast, desc, func
 from sqlalchemy.orm import Session
 
 from app.constants import DNF_THRESHOLD, EXCLUDED_COMPETITION_LOCATIONS
+from app.crud.common import display_code_expression
+from app.domain.disciplines import to_db_code
 from app.models import AgeCategory, ClubRecord, Course, Discipline, Result, Swimmer
 
 
@@ -29,8 +31,7 @@ def get_record_progression(
     if category is None:
         return None
 
-    # Frontend/display codes use VZ for freestyle, the DB stores K
-    db_discipline_code = discipline_code.replace(" VZ", " K")
+    db_discipline_code = to_db_code(discipline_code)
 
     rows = (
         db.query(Result, Swimmer)
@@ -106,11 +107,7 @@ def get_club_records(db: Session, course_length: int):
     """
     age_at_result = cast(func.extract("year", Result.date), Integer) - Swimmer.birth_year
 
-    # Replace "K" with "VZ" in discipline code
-    discipline_code = case(
-        (Discipline.code.like("% K"), func.replace(Discipline.code, " K", " VZ")),
-        else_=Discipline.code,
-    )
+    discipline_code = display_code_expression(Discipline.code)
 
     query = (
         db.query(

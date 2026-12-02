@@ -1,3 +1,4 @@
+from app.domain.disciplines import to_display_code
 from app.schemas.base import ApiModel
 
 
@@ -7,10 +8,7 @@ class DisciplineOut(ApiModel):
 
     @classmethod
     def rename_freestyle(cls, discipline):
-        length, abbrev = discipline.code.split()
-        if abbrev == "K":
-            return cls(title=discipline.title, code=length + " VZ")
-        return cls(title=discipline.title, code=discipline.code)
+        return cls(title=discipline.title, code=to_display_code(discipline.code))
 
 
 class CourseOut(ApiModel):

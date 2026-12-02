@@ -2,19 +2,8 @@ from sqlalchemy import func, select
 
 from app.constants import DNF_THRESHOLD, EXCLUDED_COMPETITION_LOCATIONS
 from app.db import SessionLocal
+from app.domain.record_rules import EXCLUDED_DISCIPLINE_COURSES, RECORD_DISCIPLINES
 from app.models import AgeCategory, ClubRecord, Course, Discipline, Result, Swimmer
-
-# Disciplines that have club records, per stroke code
-RECORD_DISCIPLINES = [
-    ("M", [50, 100, 200]),
-    ("Z", [50, 100, 200]),
-    ("P", [50, 100, 200]),
-    ("K", [50, 100, 200, 400, 800, 1500]),
-    ("O", [100, 200, 400]),
-]
-
-# (discipline_code, course_length) combinations that are skipped
-EXCLUDED_DISCIPLINE_COURSES = {("100 O", 50)}
 
 
 def _find_best_results_for_course(db, course_length: int):
