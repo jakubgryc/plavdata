@@ -34,7 +34,7 @@ class CspsResult(CspsModel):
 
 
 class CspsResultsPage(CspsModel):
-    number_of_results: int
+    number_of_results: int = 0
     page: int
     per_page: int
     public_statistic_dtos: list[CspsResult] = []

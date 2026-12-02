@@ -2,7 +2,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.constants import EXCLUDED_COMPETITION_LOCATIONS
-from app.crud.common import build_result_entry, fetch_club_record_ids
+from app.services.common import build_result_entry, fetch_club_record_ids
 from app.models import Competition, Discipline, Result, Swimmer
 
 

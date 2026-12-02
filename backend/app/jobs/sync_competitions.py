@@ -1,151 +1,89 @@
 import argparse
 import asyncio
+import logging
+from collections.abc import Sequence
 from datetime import date, datetime
 
-import requests
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import Base, SessionLocal, engine
-from app.integrations.csps.urls import COMPETITIONS_REFERER_URL, competitions_url
-from app.models import Competition, CompetitionTag
-from app.integrations.csps.config import HEADERS
+from app.integrations.csps import client
+from app.integrations.csps.schemas import CspsCompetition, CspsCompetitionTag
 from app.jobs.utils import wait_random
+from app.models import Competition, CompetitionTag
 
-# Earliest year to fetch competitions from
+logger = logging.getLogger(__name__)
+
 EARLIEST_COMPETITION_YEAR = 2002
 
 
-def fetch_competitions(year: int) -> list[dict]:
-    """
-    Fetch competitions from CSPS API for a given year.
-
-    Args:
-        year: Year to fetch competitions for (e.g., 2025)
-
-    Returns:
-        List of competition dictionaries from the API
-    """
-    url = competitions_url(year)
-    header = HEADERS.copy()
-    header["Referer"] = COMPETITIONS_REFERER_URL
-
-    try:
-        print(f"Fetching competitions for year {year}...")
-        response = requests.get(url, timeout=10, headers=header)
-        response.raise_for_status()
-        competitions = response.json()
-        print(f"Found {len(competitions)} competitions for {year}")
-        return competitions
-    except Exception as e:
-        print(f"Failed to fetch competitions for {year}: {e}")
-        return []
-
-
 def filter_competitions_from_month(
-    competitions: list[dict], year: int, month_from: int
-) -> list[dict]:
-    """
-    Filter competitions to only those ending on or after the first day of the
-    given month. Uses endDate so that multi-day competitions spanning the
-    cutoff (e.g., Aug 31 - Sep 1) are included.
-
-    Args:
-        competitions: List of competition dictionaries from the API
-        year: Year the competitions belong to
-        month_from: First month to include (1-12)
-
-    Returns:
-        Filtered list of competition dictionaries
-    """
+    competitions: Sequence[CspsCompetition], year: int, month_from: int
+) -> list[CspsCompetition]:
+    """Keep competitions whose endDate falls on or after the first day of month_from."""
     cutoff = date(year, month_from, 1)
-    return [c for c in competitions if datetime.fromisoformat(c["endDate"]).date() >= cutoff]
+    return [c for c in competitions if c.end_date.date() >= cutoff]
 
 
-def get_tag(db: Session, tag_data: dict) -> type[CompetitionTag]:
-    """
-    Get existing tag from database.
-
-    Args:
-        db: Database session
-        tag_data: Tag data from API (competitionTagId, title, key)
-
-    Returns:
-        CompetitionTag instance
-
-    Raises:
-        ValueError: If tag doesn't exist in database
-    """
-    tag = (
-        db.query(CompetitionTag)
-        .filter(CompetitionTag.csps_competition_tag_id == tag_data["competitionTagId"])
-        .first()
-    )
-
-    if not tag:
+def get_tag(db: Session, tag_data: CspsCompetitionTag) -> CompetitionTag:
+    tag = db.scalars(
+        select(CompetitionTag).where(
+            CompetitionTag.csps_competition_tag_id == tag_data.competition_tag_id
+        )
+    ).first()
+    if tag is None:
         raise ValueError(
-            f"Tag '{tag_data['title']}' (ID: {tag_data['competitionTagId']}) not found in database. "
+            f"Tag '{tag_data.title}' (ID: {tag_data.competition_tag_id}) not found in database. "
             f"Please run 'python -m app.jobs.sync_competition_tags' first."
         )
-
     return tag
 
 
-def store_competition(db: Session, comp_data: dict):
-    """
-    Store or update a competition in the database.
-
-    Args:
-        db: Database session
-        comp_data: Competition data from API
-
-    Returns:
-        Competition instance
-    """
-    # Check if competition already exists
-    competition = (
-        db.query(Competition)
-        .filter(Competition.csps_competition_id == comp_data["competitionId"])
-        .first()
-    )
+def store_competition(db: Session, comp_data: CspsCompetition) -> None:
+    competition = db.scalars(
+        select(Competition).where(Competition.csps_competition_id == comp_data.competition_id)
+    ).first()
 
     is_new = competition is None
     if is_new:
-        competition = Competition(csps_competition_id=comp_data["competitionId"])
+        competition = Competition(csps_competition_id=comp_data.competition_id)
         db.add(competition)
 
-    # Update competition fields
-    competition.title = comp_data["title"]
-    competition.description = comp_data.get("description")
-    competition.sport = comp_data.get("sport")
-    competition.start_date = datetime.fromisoformat(comp_data["startDate"]).date()
-    competition.end_date = datetime.fromisoformat(comp_data["endDate"]).date()
-    competition.location = comp_data.get("location")
-    competition.location_region = comp_data.get("locationRegion")
-    competition.club_id = comp_data.get("clubId")
-    competition.competition_state = comp_data.get("competitionState")
-    competition.pool_length = comp_data.get("poolLength")
-    competition.has_plan = comp_data.get("hasPlan", False)
-    competition.has_results = comp_data.get("hasResults", False)
-    competition.plan_file_name = comp_data.get("planFileName")
-    competition.results_file_name = comp_data.get("resultsFileName")
-    competition.stopwatch_type = comp_data.get("stopwatchType")
-    competition.elapsed = comp_data.get("elapsed", False)
-    competition.irregular_pool = comp_data.get("irregularPool", False)
-    competition.masters = comp_data.get("masters", False)
+    competition.title = comp_data.title
+    competition.description = comp_data.description
+    competition.sport = comp_data.sport
+    competition.start_date = comp_data.start_date.date()
+    competition.end_date = comp_data.end_date.date()
+    competition.location = comp_data.location
+    competition.location_region = comp_data.location_region
+    competition.club_id = comp_data.club_id
+    competition.competition_state = comp_data.competition_state
+    competition.pool_length = comp_data.pool_length
+    competition.has_plan = comp_data.has_plan
+    competition.has_results = comp_data.has_results
+    competition.plan_file_name = comp_data.plan_file_name
+    competition.results_file_name = comp_data.results_file_name
+    competition.stopwatch_type = comp_data.stopwatch_type
+    competition.elapsed = comp_data.elapsed
+    competition.irregular_pool = comp_data.irregular_pool
+    competition.masters = comp_data.masters
 
-    # Handle tags (many-to-many relationship)
-    tags = []
-    for tag_data in comp_data.get("competitionTags", []):
-        tag = get_tag(db, tag_data)
-        tags.append(tag)
-
-    competition.tags = tags  # Will be empty list if no tags
+    competition.tags = [get_tag(db, tag_data) for tag_data in comp_data.competition_tags]
 
     action = "Added" if is_new else "Updated"
-    print(f"{action}: {competition.title} ({competition.location}) - {competition.start_date}")
+    logger.info(
+        "%s: %s (%s) - %s",
+        action,
+        competition.title,
+        competition.location,
+        competition.start_date,
+    )
 
 
-def sync_competitions(year: int = None, month_from: int = None, create_tables: bool = False):
+def sync_competitions(
+    year: int | None = None, month_from: int | None = None, create_tables: bool = False
+) -> int:
     """
     Sync competitions from CSPS API to database.
 
@@ -155,67 +93,60 @@ def sync_competitions(year: int = None, month_from: int = None, create_tables: b
             on or after the first day of this month (1-12). Ignored when year is None.
         create_tables: If True, creates tables before syncing
     """
-    # Create tables if requested
     if create_tables:
-        print("Creating database tables...")
         Base.metadata.create_all(bind=engine)
-        print("✓ Tables created\n")
+        logger.info("Tables created")
 
     if month_from is not None and year is None:
-        print("Note: --month is ignored when no specific year is given.")
+        logger.info("--month is ignored when no specific year is given.")
         month_from = None
 
-    db: Session = SessionLocal()
+    years_to_sync = _years_to_sync(year)
 
+    db = SessionLocal()
     try:
-        if year is None:
-            current_year = datetime.now().year
-            years_to_sync = list(range(EARLIEST_COMPETITION_YEAR, current_year + 1))
-            print(
-                f"=== Syncing Competitions ===\nNo year specified - syncing all years from {EARLIEST_COMPETITION_YEAR} to {current_year}\n"
-            )
-        else:
-            years_to_sync = [year]
-            suffix = f" (from month {month_from})" if month_from else ""
-            print(f"=== Syncing Competitions ===\nSyncing year {year}{suffix}\n")
-
         total_competitions = 0
-
         for year_to_sync in years_to_sync:
-            competitions_data = fetch_competitions(year_to_sync)
-
-            if not competitions_data:
-                print(f"No competitions found for {year_to_sync}")
+            competitions = client.fetch_competitions(year_to_sync)
+            if not competitions:
+                logger.info("No competitions found for %s", year_to_sync)
                 continue
 
             if month_from is not None:
-                fetched_count = len(competitions_data)
-                competitions_data = filter_competitions_from_month(
-                    competitions_data, year_to_sync, month_from
+                fetched_count = len(competitions)
+                competitions = filter_competitions_from_month(
+                    competitions, year_to_sync, month_from
                 )
-                print(
-                    f"Filtering: {len(competitions_data)}/{fetched_count} competitions "
-                    f"end on or after {year_to_sync}-{month_from:02d}-01"
+                logger.info(
+                    "Filtering: %d/%d competitions end on or after %d-%02d-01",
+                    len(competitions),
+                    fetched_count,
+                    year_to_sync,
+                    month_from,
                 )
 
-            for comp_data in competitions_data:
+            for comp_data in competitions:
                 store_competition(db, comp_data)
 
-            total_competitions += len(competitions_data)
+            total_competitions += len(competitions)
             db.commit()
-            print(f"✓ Synced {len(competitions_data)} competitions for {year_to_sync}\n")
+            logger.info("Synced %d competitions for %s", len(competitions), year_to_sync)
             wait_random(0.4, 0.8)
 
-        print(f"\n✓ Successfully synced {total_competitions} total competitions")
-
+        logger.info("Successfully synced %d total competitions", total_competitions)
         return total_competitions
-
-    except Exception as e:
-        print(f"Error during sync: {e}")
+    except Exception:
         db.rollback()
+        logger.exception("Error during competition sync")
         raise
     finally:
         db.close()
+
+
+def _years_to_sync(year: int | None) -> list[int]:
+    if year is None:
+        return list(range(EARLIEST_COMPETITION_YEAR, datetime.now().year + 1))
+    return [year]
 
 
 async def sync_competitions_generator(year: int | None = None, month_from: int | None = None):
@@ -229,15 +160,11 @@ async def sync_competitions_generator(year: int | None = None, month_from: int |
     }
 
     if year is None:
-        current_year = datetime.now().year
-        years_to_sync = list(range(EARLIEST_COMPETITION_YEAR, current_year + 1))
-        month_from = None  # month filter only applies to a single year
-    else:
-        years_to_sync = [year]
+        month_from = None
 
     total_added = 0
 
-    for y in years_to_sync:
+    for y in _years_to_sync(year):
         month_suffix = f" (od {month_from}. měsíce)" if month_from else ""
         yield {
             "status": "syncing",
@@ -297,5 +224,6 @@ def parse_args():
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
     args = parse_args()
     sync_competitions(args.year, args.month, args.create_tables)

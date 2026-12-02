@@ -6,7 +6,7 @@ from sqlalchemy import and_, func
 from sqlalchemy.orm import Session, contains_eager
 
 from app.constants import EXCLUDED_COMPETITION_LOCATIONS
-from app.crud.results import (
+from app.services.results import (
     get_club_records,
     get_record_holders,
     get_record_progression,

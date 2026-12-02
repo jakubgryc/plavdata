@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.api.limiter import limiter
-from app.crud.tools.best_relay import (
+from app.services.relay import (
     calculate_best_freestyle_relay,
     calculate_best_medley_relay,
     calculate_equal_relays,

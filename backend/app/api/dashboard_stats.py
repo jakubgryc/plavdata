@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.crud.stats import PeriodType, get_dashboard_stats
+from app.services.stats import PeriodType, get_dashboard_stats
 from app.db import get_db
 from app.schemas.stats import DashboardStats
 

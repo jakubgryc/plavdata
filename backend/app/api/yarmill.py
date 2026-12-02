@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.api.admin_attendance import get_season_for_date
 from app.auth import get_current_admin
-from app.constants import (
+from app.integrations.yarmill.constants import (
     YarmillActivityItem,
     YarmillAttendanceItem,
     YarmillAttendanceValue,
@@ -40,7 +40,7 @@ from app.schemas.yarmill import (
     SyncPlanRequest,
     SyncPlanResponse,
 )
-from app.services.yarmill import YarmillClient, YarmillError
+from app.integrations.yarmill.client import YarmillClient, YarmillError
 
 router = APIRouter(tags=["yarmill"], prefix="/yarmill")
 

@@ -14,7 +14,7 @@ from datetime import date
 import requests
 
 from app.core.config import get_settings
-from app.constants import (
+from app.integrations.yarmill.constants import (
     YarmillActivityItem,
     YarmillAttendanceItem,
     YarmillAttendanceValue,

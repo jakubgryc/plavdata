@@ -2,7 +2,7 @@ from sqlalchemy import Integer, cast, desc, func
 from sqlalchemy.orm import Session
 
 from app.constants import DNF_THRESHOLD, EXCLUDED_COMPETITION_LOCATIONS
-from app.crud.common import display_code_expression
+from app.services.common import display_code_expression
 from app.domain.disciplines import to_db_code
 from app.models import AgeCategory, ClubRecord, Course, Discipline, Result, Swimmer
 

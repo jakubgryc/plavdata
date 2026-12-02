@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, contains_eager, joinedload
 
-from app.crud.swimmer_profile import (
+from app.services.swimmer_profile import (
     get_swimmer_basic_info,
     get_swimmer_club_records,
     get_swimmer_competitions,

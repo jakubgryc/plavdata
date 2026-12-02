@@ -19,7 +19,7 @@ from app.schemas.profile import (
 )
 from app.schemas.swimmers import SwimmerBasicInfo
 from app.constants import DNF_THRESHOLD, EXCLUDED_COMPETITION_LOCATIONS
-from app.crud.common import build_result_entry, fetch_club_record_ids
+from app.services.common import build_result_entry, fetch_club_record_ids
 from app.domain.disciplines import to_display_code
 from app.models import (
     AgeCategory,

@@ -15,8 +15,8 @@ from sqlalchemy import asc, desc, func
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_admin, get_current_user, get_password_hash
-from app.crud.update_club_records import update_club_records
-from app.crud.update_personal_bests import update_personal_bests
+from app.services.update_club_records import update_club_records
+from app.services.update_personal_bests import update_personal_bests
 from app.db import get_db
 from app.models import Group, Swimmer, Training, User
 from app.schemas.admin import (

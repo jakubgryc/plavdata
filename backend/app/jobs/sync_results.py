@@ -1,167 +1,210 @@
 import argparse
 import asyncio
+import logging
 from collections import defaultdict
+from collections.abc import Iterator, Sequence
 from datetime import date, datetime
-from typing import Literal
 
-import requests
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.constants import DEFAULT_AFTER_DATE, GENDERS
 from app.db import Base, SessionLocal, engine
-from app.integrations.csps.urls import results_url
-from app.models import Course, Discipline, Result, Swimmer
-from app.integrations.csps.config import HEADERS
+from app.integrations.csps import client
 from app.integrations.csps.profile import get_swimmer_profile, parse_swimmer_data
+from app.integrations.csps.schemas import CspsResult
 from app.jobs.utils import wait_random
+from app.models import Course, Discipline, Result, Swimmer
+
+logger = logging.getLogger(__name__)
+
+PER_PAGE = 100
 
 
-def save_fetched_results(
+def _parse_date(value: str | None) -> date | None:
+    return datetime.fromisoformat(value).date() if value else None
+
+
+def _create_swimmer(db: Session, csps_id: int) -> Swimmer:
+    swimmer_data = parse_swimmer_data(None, get_swimmer_profile(csps_id))
+    logger.info("Adding new swimmer: %s %s", swimmer_data.name, swimmer_data.surname)
+    swimmer = Swimmer(
+        csps_id=swimmer_data.csps_id,
+        name=swimmer_data.name,
+        surname=swimmer_data.surname,
+        birth_year=swimmer_data.birth_year,
+        group_id=None,
+        sex=swimmer_data.sex,
+        membership_start=_parse_date(swimmer_data.membership_start),
+        membership_end=_parse_date(swimmer_data.membership_end),
+        show_in_comparison=False,
+        show_in_personal_bests=False,
+        show_in_relay_builder=False,
+    )
+    db.add(swimmer)
+    db.commit()
+    return swimmer
+
+
+def _existing_result_keys(db: Session, swimmer_ids: set[int]) -> set[tuple]:
+    rows = db.execute(
+        select(
+            Result.swimmer_id,
+            Result.time,
+            Result.discipline_id,
+            Result.course_id,
+            Result.competition_location,
+            Result.csps_result_id,
+            Result.split_time,
+            Result.relay_part,
+            Result.date,
+            Result.points,
+        ).where(Result.swimmer_id.in_(list(swimmer_ids)))
+    ).all()
+    return {tuple(row) for row in rows}
+
+
+def save_results(
     db: Session,
-    results: list[dict],
-    disciplines: list[Discipline],
-    courses: list[Course],
+    results: Sequence[CspsResult],
+    disciplines: dict[str, Discipline],
+    courses: dict[int, Course],
 ) -> int:
-    swimmers = db.query(Swimmer).all()
-    added_count = 0
+    swimmers = {swimmer.csps_id: swimmer for swimmer in db.scalars(select(Swimmer))}
 
+    pending = []
     for entry in results:
-        swimmer_csps_id = entry.get("userId")
-        discipline_code = entry.get("disciplineName")
-        pool_length = entry.get("poolLength")
-
-        swimmer = next((s for s in swimmers if s.csps_id == swimmer_csps_id), None)
-
-        discipline = next((d for d in disciplines if d.code == discipline_code), None)
-
-        course = next((c for c in courses if c.length == pool_length), None)
-
-        if not swimmer:
-            swimmer_profile = get_swimmer_profile(swimmer_csps_id)
-            swimmer_data = parse_swimmer_data(None, swimmer_profile)
-            print(f"Adding new swimmer: {swimmer_data.name} {swimmer_data.surname}")
-            new_swimmer = Swimmer(
-                csps_id=swimmer_data.csps_id,
-                name=swimmer_data.name,
-                surname=swimmer_data.surname,
-                birth_year=swimmer_data.birth_year,
-                group_id=None,
-                sex=swimmer_data.sex,
-                membership_start=datetime.fromisoformat(swimmer_data.membership_start).date()
-                if swimmer_data.membership_start
-                else None,
-                membership_end=datetime.fromisoformat(swimmer_data.membership_end).date()
-                if swimmer_data.membership_end
-                else None,
-                show_in_comparison=False,
-                show_in_personal_bests=False,
-                show_in_relay_builder=False,
+        discipline = disciplines.get(entry.discipline_name)
+        course = courses.get(entry.pool_length)
+        if discipline is None or course is None:
+            logger.warning(
+                "Skipping result %s: unknown discipline %r or pool length %r",
+                entry.output_id,
+                entry.discipline_name,
+                entry.pool_length,
             )
-            db.add(new_swimmer)
-            db.commit()
-            swimmers.append(new_swimmer)
-            swimmer = new_swimmer
+            continue
 
-        result_date = datetime.fromisoformat(entry.get("date")).date()
-        age_at_result = result_date.year - swimmer.birth_year if swimmer.birth_year else None
-        exists = (
-            db.query(Result)
-            .filter_by(
-                swimmer_id=swimmer.id if swimmer else -1,
-                time=entry.get("time"),
+        swimmer = swimmers.get(entry.user_id)
+        if swimmer is None:
+            swimmer = _create_swimmer(db, entry.user_id)
+            swimmers[entry.user_id] = swimmer
+        pending.append((entry, swimmer, discipline, course))
+
+    existing = _existing_result_keys(db, {swimmer.id for _, swimmer, _, _ in pending})
+    added = 0
+    for entry, swimmer, discipline, course in pending:
+        result_date = entry.date.date()
+        key = (
+            swimmer.id,
+            entry.time,
+            discipline.id,
+            course.id,
+            entry.location,
+            entry.output_id,
+            entry.split_time,
+            entry.relay_part,
+            result_date,
+            entry.points,
+        )
+        if key in existing:
+            logger.debug("Result already exists, skipping: %s", entry.output_id)
+            continue
+
+        db.add(
+            Result(
+                swimmer_id=swimmer.id,
                 discipline_id=discipline.id,
                 course_id=course.id,
-                competition_location=entry.get("location"),
-                csps_result_id=entry.get("outputId", None),
-                split_time=entry.get("splitTime"),
-                relay_part=entry.get("relayPart"),
+                time=entry.time,
+                competition_location=entry.location,
+                csps_result_id=entry.output_id,
+                improvement=entry.improvement,
+                comparison_to_best=entry.comparison_to_best,
+                split_time=entry.split_time,
+                relay_part=entry.relay_part,
                 date=result_date,
-                points=entry.get("points"),
+                points=entry.points,
+                age_at_result=result_date.year - swimmer.birth_year
+                if swimmer.birth_year
+                else None,
             )
-            .first()
         )
-
-        if not exists:
-            db.add(
-                Result(
-                    swimmer_id=swimmer.id if swimmer else -1,
-                    discipline_id=discipline.id,
-                    course_id=course.id,
-                    time=entry.get("time"),
-                    competition_location=entry.get("location"),
-                    csps_result_id=entry.get("outputId", None),
-                    improvement=entry.get("improvement"),
-                    comparison_to_best=entry.get("comparisonToBest"),
-                    split_time=entry.get("splitTime"),
-                    relay_part=entry.get("relayPart"),
-                    date=result_date,
-                    points=entry.get("points"),
-                    age_at_result=age_at_result,
-                )
-            )
-            added_count += 1
-        else:
-            print("Result already exists, skipping...")
+        existing.add(key)
+        added += 1
 
     db.commit()
-    return added_count
+    return added
 
 
-def fetch_results_by_discipline(
-    discipline_code: str,
-    after_date: str,
-    before_date: str,
-    gender: Literal["MALE", "FEMALE"],
-) -> list[dict]:
-    page = 1
-    page_limit = 100
-    fetched_results = []
-    headers = HEADERS.copy()
-    while True:
-        url = results_url(discipline_code, after_date, before_date, gender, page, page_limit)
-        try:
-            headers["Referer"] = url
-            response = requests.get(url, timeout=5, headers=headers)
-            response.raise_for_status()
-            data = response.json()
-
-            results = data.get("publicStatisticDtos", [])
-            total = data.get("numberOfResults", 0)
-
-            if results:
-                fetched_results.extend(results)
-
-            if page * page_limit >= total:
-                wait_random(0.3, 0.6)
-                return fetched_results
-
-            page += 1
-            wait_random(0.4, 0.6)
-        except Exception as e:
-            print(f"Failed to fetch for {discipline_code}: {e}")
-            return []
-
-
-def fetch_results_by_disciplines(
+def iter_results_sync(
     db: Session,
-    disciplines: list[str],
+    discipline_codes: Sequence[str],
     after_date: str,
     before_date: str,
-) -> None:
-    fetched_results = []
+) -> Iterator[tuple[str, str, int, int]]:
+    """Fetch and save every page for the given disciplines, yielding (code, gender, page, added)."""
+    disciplines = {d.code: d for d in db.scalars(select(Discipline))}
+    courses = {c.length: c for c in db.scalars(select(Course))}
 
-    disciplines_db = db.query(Discipline).all()
-    courses_db = db.query(Course).all()
-
-    for discipline in disciplines:
+    for code in discipline_codes:
         for gender in GENDERS:
-            fetched_results_by_discipline = fetch_results_by_discipline(
-                discipline, after_date, before_date, gender
-            )
-            fetched_results.extend(fetched_results_by_discipline)
+            page = 1
+            while True:
+                page_data = client.fetch_results_page(
+                    code, after_date, before_date, gender, page, PER_PAGE
+                )
+                added = save_results(db, page_data.public_statistic_dtos, disciplines, courses)
+                logger.info("%s %s page %d: %d new results", code, gender, page, added)
+                yield code, gender, page, added
 
-        save_fetched_results(db, fetched_results, disciplines_db, courses_db)
-        fetched_results.clear()
+                if page * PER_PAGE >= page_data.number_of_results:
+                    break
+                page += 1
+                wait_random(0.4, 0.6)
+        wait_random(0.3, 0.6)
+
+
+async def sync_results_generator(db: Session, after_date: str, before_date: str):
+    """Async generator that yields live updates for SSE."""
+    yield {
+        "status": "syncing",
+        "synced_count": 0,
+        "message": "Načítám základní data...",
+    }
+
+    codes = list(db.scalars(select(Discipline.code)))
+    total_added = 0
+    current_code = ""
+    progress = iter_results_sync(db, codes, after_date, before_date)
+
+    while True:
+        try:
+            step = await asyncio.to_thread(next, progress, None)
+        except Exception as e:
+            yield {
+                "status": "error",
+                "synced_count": total_added,
+                "message": f"Chyba u {current_code}: {str(e)}",
+            }
+            return
+
+        if step is None:
+            break
+
+        current_code, gender, page, added = step
+        total_added += added
+        yield {
+            "status": "syncing",
+            "synced_count": total_added,
+            "message": f"Zpracovávám {current_code} ({'Muži' if gender == 'MALE' else 'Ženy'}) - Strana {page}...",
+        }
+
+    yield {
+        "status": "success",
+        "synced_count": total_added,
+        "message": f"Dokončeno. Uloženo {total_added} nových výsledků.",
+    }
 
 
 def sync_results(
@@ -177,93 +220,22 @@ def sync_results(
         before_date (str): Sync results before this date (YYYY-MM-DD).
     """
     if create_tables:
-        print("Creating database tables...")
         Base.metadata.create_all(bind=engine)
-        print("✓ Tables created\n")
+        logger.info("Tables created")
 
-    db: Session = SessionLocal()
+    db = SessionLocal()
+    try:
+        grouped_codes: dict[str, list[str]] = defaultdict(list)
+        for code in db.scalars(select(Discipline.code)):
+            grouped_codes[code.split(" ")[1]].append(code)
 
-    disciplines = db.query(Discipline.code).all()
-
-    grouped_disciplines = defaultdict(list)
-
-    for discipline in disciplines:
-        stroke = discipline.code.split(" ")[1]
-        grouped_disciplines[stroke].append(discipline.code)
-
-    for disciplines in grouped_disciplines.values():
-        print(f"Fetching results for disciplines: {', '.join(disciplines)}")
-        fetch_results_by_disciplines(db, disciplines, after_date, before_date)
-        wait_random(1.2, 2.2)
-
-    db.commit()
-    db.close()
-
-
-# asyncio fetching
-def fetch_and_save_page_sync(db: Session, url: str, disciplines, courses) -> tuple[int, int]:
-    """Synchronous helper to fetch and save one page without blocking the event loop."""
-    response = requests.get(url, headers=HEADERS, timeout=10)
-    response.raise_for_status()
-    data = response.json()
-    results_list = data.get("publicStatisticDtos", [])
-
-    added_count = save_fetched_results(db, results_list, disciplines, courses)
-    return added_count, len(results_list)
-
-
-async def sync_results_generator(db: Session, after_date: str, before_date: str):
-    """Async generator that yields live updates for SSE."""
-    yield {
-        "status": "syncing",
-        "synced_count": 0,
-        "message": "Načítám základní data...",
-    }
-
-    disciplines = db.query(Discipline).all()
-    courses = db.query(Course).all()
-    genders = ["MALE", "FEMALE"]
-    per_page = 50
-    total_added = 0
-
-    for discipline in disciplines:
-        for gender in genders:
-            page = 1
-            while True:
-                url = results_url(discipline.code, after_date, before_date, gender, page, per_page)
-
-                try:
-                    # Run blocking network/DB code in a separate thread
-                    added, fetched_count = await asyncio.to_thread(
-                        fetch_and_save_page_sync, db, url, disciplines, courses
-                    )
-                except Exception as e:
-                    yield {
-                        "status": "error",
-                        "synced_count": total_added,
-                        "message": f"Chyba u {discipline.code}: {str(e)}",
-                    }
-                    return  # Exit on critical error
-
-                total_added += added
-
-                yield {
-                    "status": "syncing",
-                    "synced_count": total_added,
-                    "message": f"Zpracovávám {discipline.code} ({'Muži' if gender == 'MALE' else 'Ženy'}) - Strana {page}...",
-                }
-
-                if fetched_count < per_page:
-                    break  # Reached the last page for this discipline/gender
-
-                page += 1
-                await asyncio.sleep(1.5)  # Prevent aggressive rate limiting
-
-    yield {
-        "status": "success",
-        "synced_count": total_added,
-        "message": f"Dokončeno. Uloženo {total_added} nových výsledků.",
-    }
+        for codes in grouped_codes.values():
+            logger.info("Fetching results for disciplines: %s", ", ".join(codes))
+            for _ in iter_results_sync(db, codes, after_date, before_date):
+                pass
+            wait_random(1.2, 2.2)
+    finally:
+        db.close()
 
 
 def parse_args():
@@ -300,6 +272,7 @@ def check_date_format(date_str: str) -> bool:
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
     args = parse_args()
 
     if not check_date_format(args.after) or not check_date_format(args.before):
