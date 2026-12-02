@@ -24,16 +24,12 @@ def fetch_competition_tags() -> list[dict]:
     header = HEADERS.copy()
     header["Referer"] = COMPETITIONS_REFERER_URL
 
-    try:
-        logger.info("Fetching competition tags from API...")
-        response = requests.get(COMPETITION_TAGS_API_URL, timeout=10, headers=header)
-        response.raise_for_status()
-        tags = response.json()
-        logger.info(f"Found {len(tags)} competition tags")
-        return tags
-    except Exception as e:
-        logger.error(f"Failed to fetch competition tags: {e}")
-        return []
+    logger.info("Fetching competition tags from API...")
+    response = requests.get(COMPETITION_TAGS_API_URL, timeout=10, headers=header)
+    response.raise_for_status()
+    tags = response.json()
+    logger.info(f"Found {len(tags)} competition tags")
+    return tags
 
 
 def sync_competition_tags(create_tables: bool = False):

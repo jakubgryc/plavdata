@@ -39,7 +39,6 @@ def get_swimmers(db: DbSession):
     swimmers = (
         db.query(Swimmer)
         .filter(Swimmer.group_id.isnot(None))
-        .options(joinedload(Swimmer.personal_bests))
         .all()
     )
     return swimmers

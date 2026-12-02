@@ -10,6 +10,7 @@ from app.core.logging import configure_cli_logging
 logger = logging.getLogger(__name__)
 
 
+# Comparison value stored for a swimmer's first swim in an event: there is no earlier time to compare with.
 FIRST_TIME_SENTINEL_MS = 4_500_000
 
 
@@ -44,9 +45,10 @@ def calculate_improvements():
 
         db.commit()
         logger.info("Improvements calculated and updated successfully.")
-    except Exception as e:
+    except Exception:
         db.rollback()
-        logger.error(f"Error calculating improvements: {e}")
+        logger.exception("Error calculating improvements")
+        raise
     finally:
         db.close()
 
