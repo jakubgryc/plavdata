@@ -87,12 +87,6 @@ def sync_competitions(
 ) -> int:
     """
     Sync competitions from CSPS API to database.
-
-    Args:
-        year: Year to sync. If None, syncs all years from EARLIEST_COMPETITION_YEAR to current year.
-        month_from: If set (together with year), only store competitions ending
-            on or after the first day of this month (1-12). Ignored when year is None.
-        create_tables: If True, creates tables before syncing
     """
     if create_tables:
         Base.metadata.create_all(bind=engine)

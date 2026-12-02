@@ -29,14 +29,6 @@ def get_date_filter(
 ):
     """
     Build a date filter for SQLAlchemy queries.
-
-    Args:
-        period_value: Year (e.g., 2025) or season start year (e.g., 2025 for 2025/2026 season)
-        period_type: Either "year" or "season"
-        date_column: Column to filter on (defaults to Result.date, can be a subquery column)
-
-    Returns:
-        SQLAlchemy filter condition for the date column
     """
     if period_type == PeriodType.YEAR:
         return extract("year", date_column) == period_value
@@ -276,12 +268,6 @@ def _group_steps(steps: list, limit: int, oldest: bool) -> list:
     Group progression steps by result (one swim can break records in
     several age categories at once — those are combined into a single
     entry with all its categories). Pure Python.
-
-    Args:
-        steps: Rows from _fetch_record_steps
-        limit: Number of distinct swims to return
-        oldest: If True, only still-standing steps, oldest first;
-                if False, all steps, most recent first (beaten ones included)
     """
     relevant = [s for s in steps if s.is_current] if oldest else steps
     relevant = sorted(relevant, key=lambda s: (s.date, s.result_id), reverse=not oldest)
@@ -333,12 +319,6 @@ def get_club_records(db: Session, limit: int = 5, oldest: bool = False) -> list:
     Each entry carries `isCurrent` — whether the swim is still the
     standing record in at least one of its categories. Entries that were
     beaten again later are kept in the list but flagged as not current.
-
-    Args:
-        db: Database session
-        limit: Number of distinct swims to return
-        oldest: If True, returns the oldest still-standing records;
-                if False, the most recent record events (current or not)
     """
     return _group_steps(_fetch_record_steps(db), limit, oldest)
 
@@ -346,10 +326,6 @@ def get_club_records(db: Session, limit: int = 5, oldest: bool = False) -> list:
 def get_dashboard_stats(db: Session, period_type: PeriodType = PeriodType.YEAR) -> DashboardStats:
     """
     Get all dashboard statistics for current and previous period.
-
-    Args:
-        db: Database session
-        period_type: Either "year" or "season" to determine the period type
     """
     if period_type == PeriodType.YEAR:
         current_period = date.today().year

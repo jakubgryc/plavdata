@@ -11,7 +11,6 @@ from app.core.logging import configure_cli_logging
 logger = logging.getLogger(__name__)
 
 
-
 def update_personal_bests(create_tables: bool = False):
     # Thanks Copilot for more efficient lookup
 

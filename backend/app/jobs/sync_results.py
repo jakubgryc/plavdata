@@ -224,10 +224,6 @@ def sync_results(
 ) -> None:
     """
     Entrypoint for syncing swimmer results from the statistics API.
-
-    Args:
-        after_date (str): Sync results after this date (YYYY-MM-DD).
-        before_date (str): Sync results before this date (YYYY-MM-DD).
     """
     if create_tables:
         Base.metadata.create_all(bind=engine)

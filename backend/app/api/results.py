@@ -215,8 +215,6 @@ def get_all_record_holders(db: DbSession):
     ]
 
 
-
-
 @router.get("/statistics", summary="Get results", response_model=PaginatedSwimmerResultRowOut)
 def get_statistics(
     db: DbSession,

@@ -17,10 +17,6 @@ def generate_password() -> str:
 def send_email(to: str, subject: str, body: str) -> None:
     """
     Send an email using SMTP configuration from settings.
-
-    Raises:
-        RuntimeError: If SMTP_HOST is not configured.
-        smtplib.SMTPException: If sending fails.
     """
     settings = get_settings()
     if not settings.smtp_host:

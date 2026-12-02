@@ -243,14 +243,6 @@ def calculate_equal_relays(
     IMPORTANT: Each swimmer is assigned to exactly ONE team. If the number of swimmers
     doesn't divide evenly, the fastest swimmers within each team will swim twice
     (multiple legs) IN THEIR OWN TEAM ONLY.
-
-    Args:
-        swimmer_ids: List of swimmer IDs to split into teams
-        num_relays: Number of relay teams to create
-        db: Database session
-
-    Returns:
-        EqualRelaysResult with teams, delta, and swimmers_per_relay
     """
 
     ## This function was implementede with the help of Copilot

@@ -13,13 +13,9 @@ from app.core.logging import configure_cli_logging
 logger = logging.getLogger(__name__)
 
 
-
 def fetch_competition_tags() -> list[dict]:
     """
     Fetch all competition tags from CSPS API.
-
-    Returns:
-        List of competition tag dictionaries from the API
     """
     header = HEADERS.copy()
     header["Referer"] = COMPETITIONS_REFERER_URL
@@ -35,9 +31,6 @@ def fetch_competition_tags() -> list[dict]:
 def sync_competition_tags(create_tables: bool = False):
     """
     Sync competition tags from CSPS API to database.
-
-    Args:
-        create_tables: If True, creates tables before syncing
     """
     # Create tables if requested
     if create_tables:

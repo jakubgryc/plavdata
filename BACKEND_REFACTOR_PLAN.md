@@ -133,12 +133,12 @@ backend/app/
 - [x] **5.3 SSE sessions.** In `admin.py` `sync_results_action` the request session is shared with worker threads. Make the generator open its own `SessionLocal()` per use and close it. Same event output.
 - [ ] **5.4 `db.query` → `select`**, one module per step, same SQL semantics, `db.scalars(...)`/`db.execute(...)`: `5.4a` `services/swimmer_profile`, `5.4b` `services/stats`, `5.4c` `services/results` + `common` + `competition`, `5.4d` `services/relay`, `5.4e` `update_*` services, `5.4f` `api/results` + `api/personal_bests` + `api/swimmers`, `5.4g` `api/admin` + `api/auth` + `auth.py`, `5.4h` attendance services, `5.4i` yarmill services, `5.4j` groups + competitions, `5.4k` `jobs/*`. For `Session.get(Model, id)` use it instead of `filter(id==).first()`. Keep `joinedload`/`contains_eager` options.
 - [x] **5.5 Roles as enum.** `class UserRole(StrEnum): ADMIN="admin"; COACH="coach"` in `models/users.py`; replace literal `"admin"`/`"coach"` comparisons. Column stays `String` in DB (values unchanged).
-- [ ] **5.6 Logging.** Replace every `print(` in `app/` with `logger = logging.getLogger(__name__)` calls (`info` for progress, `warning`/`exception` for errors). Keep messages. CLI entry points of jobs call a small `configure_cli_logging()` so output still shows in the terminal.
-- [ ] **5.7 Targeted fixes.**
+- [x] **5.6 Logging.** Replace every `print(` in `app/` with `logger = logging.getLogger(__name__)` calls (`info` for progress, `warning`/`exception` for errors). Keep messages. CLI entry points of jobs call a small `configure_cli_logging()` so output still shows in the terminal.
+- [x] **5.7 Targeted fixes.**
   - `jobs/calculate_improvements.py`: re-raise after rollback (the API currently reports success on failure); move the first-swim sentinel to a named constant with a *why* comment.
   - `GET /swimmers`: remove `joinedload(Swimmer.personal_bests)` (response only needs id/name/surname).
   - `fetch_results` failure path: log and raise instead of returning `[]` silently.
-- [ ] **5.8 Comment pass.** Per file group (`api/`, `services/`, `jobs/`, `models/`+`schemas/`+`core/`): remove banner comments and restating docstrings per rule 5; keep domain-rule docstrings (club records, progression, record chances, morning groups, Yarmill quirks).
+- [x] **5.8 Comment pass.** Per file group (`api/`, `services/`, `jobs/`, `models/`+`schemas/`+`core/`): remove banner comments and restating docstrings per rule 5; keep domain-rule docstrings (club records, progression, record chances, morning groups, Yarmill quirks).
 - [ ] **5.9 USER:** diff `openapi.json`, `alembic` empty autogenerate, full manual click-through.
 
 ---

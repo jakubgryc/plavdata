@@ -8,17 +8,9 @@ from app.core.logging import configure_cli_logging
 logger = logging.getLogger(__name__)
 
 
-
 def is_match(loc1: str, loc2: str) -> bool:
     """
     Check if the result location matches the competition location using fuzzy matching.
-
-    Args:
-        loc1: Location from the result
-        loc2: Location from the competition
-
-    Returns:
-        True if the locations match, False otherwise
     """
 
     if not loc1 or not loc2:

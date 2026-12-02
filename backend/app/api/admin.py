@@ -328,10 +328,6 @@ def api_update_club_records(
     return {"message": "Klubové rekordy byly úspěšně zkontrolovány a aktualizovány."}
 
 
-# ---------------------------------------------------------------------------
-# User management (admin-only)
-# ---------------------------------------------------------------------------
-
 logger = logging.getLogger(__name__)
 
 

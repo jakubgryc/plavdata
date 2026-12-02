@@ -10,7 +10,6 @@ from app.core.logging import configure_cli_logging
 logger = logging.getLogger(__name__)
 
 
-
 def _find_best_results_for_course(db, course_length: int):
     """
     Single set-based query returning the best result for every

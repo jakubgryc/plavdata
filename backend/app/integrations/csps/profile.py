@@ -16,14 +16,7 @@ TARGET_CLUB = "PKBoh"
 
 def get_swimmer_profile(csps_id: int) -> dict | None:
     """
-
     Get the detailed swimmer profile from CSPS by CSPS ID.
-
-    Args:
-        csps_id: CSPS swimmer ID.
-
-    Returns:
-        Swimmer profile data dictionary, or None if not found.
     """
     headers = HEADERS.copy()
     headers["Referer"] = REFERER_URL.format(csps_id)
@@ -38,17 +31,8 @@ def _get_membership_dates(
     swimmer_profile_data: dict,
 ) -> tuple[str | None, str | None]:
     """
-
     Get the membership start and end dates (if any) for the duration of the swimmer's
     membership in PKBoh.
-
-    Args:
-        swimmer_profile_data: Parsed swimmer profile data from CSPS.
-
-    Returns:
-        tuple:
-            membership_start (str | None): The start date of the swimmer's membership in PKBoh, or None if not found.
-            membership_end (str | None): The end date of the swimmer's membership in PKBoh, or None if not found.
     """
     club_history = swimmer_profile_data.get("membershipHistory")
     for membership in club_history:
@@ -65,16 +49,7 @@ def parse_swimmer_data(
     swimmer_profile_data: dict,
 ) -> SwimmerData:
     """
-
     Get the swimmer data from CSPS profile and parse it into SwimmerData dataclass.
-
-    Args:
-        swimmer: Swimmer basic data dictionary.
-        swimmer_profile_data: Parsed swimmer profile data from CSPS.
-        group : Swimmer group.
-
-    Returns:
-        SwimmerData dataclass instance with parsed data.
     """
     membership_start, membership_end = _get_membership_dates(swimmer_profile_data)
     return SwimmerData(
