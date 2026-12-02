@@ -23,7 +23,7 @@ from app.models.swimming import (
     Result,
     Swimmer,
 )
-from app.models.users import User
+from app.models.users import User, UserRole
 
 __all__ = [
     "EPOCH",
@@ -45,5 +45,6 @@ __all__ = [
     "Training",
     "TrainingSchedule",
     "User",
+    "UserRole",
     "competition_tag_association",
 ]

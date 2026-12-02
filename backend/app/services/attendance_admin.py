@@ -12,6 +12,7 @@ from app.models import (
     Training,
     TrainingSchedule,
     User,
+    UserRole,
 )
 from app.schemas.attendance_admin import (
     CoachesIn,
@@ -138,7 +139,7 @@ def _group_coaches(db: Session, season_id: int, group_id: int) -> list[CoachOut]
         .filter(
             CoachGroup.season_id == season_id,
             CoachGroup.group_id == group_id,
-            User.role == "coach",
+            User.role == UserRole.COACH.value,
         )
         .order_by(User.username)
         .all()
@@ -353,7 +354,7 @@ def put_group_coaches(
     existing_coach_ids = {
         id_
         for (id_,) in db.query(User.id)
-        .filter(User.id.in_(unique_user_ids), User.role == "coach")
+        .filter(User.id.in_(unique_user_ids), User.role == UserRole.COACH.value)
         .all()
     }
     for uid in unique_user_ids:

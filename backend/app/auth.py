@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.db import get_db
-from app.models import User
+from app.models import User, UserRole
 
 SECRET_KEY = get_settings().secret_key or "dev_secret_key"
 ALGORITHM = "HS256"
@@ -107,7 +107,7 @@ def get_current_admin(
     Dependency that requires the current user to have the admin role.
     Raises HTTPException(403) if the user is not an admin.
     """
-    if current_user.role != "admin":
+    if current_user.role != UserRole.ADMIN:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Admin access required",

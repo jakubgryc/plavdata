@@ -14,6 +14,7 @@ from app.models import (
     Training,
     TrainingSchedule,
     User,
+    UserRole,
 )
 from app.schemas.attendance import (
     AttendanceEntry,
@@ -39,7 +40,7 @@ def prague_today() -> date:
 
 
 def _check_group_access(db: Session, season_id: int, group_id: int, user: User) -> None:
-    if user.role == "admin":
+    if user.role == UserRole.ADMIN:
         return
     row = (
         db.query(CoachGroup)
@@ -55,7 +56,7 @@ def _check_group_access(db: Session, season_id: int, group_id: int, user: User) 
 
 
 def _accessible_group_ids(db: Session, season_id: int, user: User) -> set[int]:
-    if user.role == "admin":
+    if user.role == UserRole.ADMIN:
         return {
             gid
             for (gid,) in db.query(TrainingSchedule.group_id)
@@ -322,7 +323,7 @@ def get_week(db: Session, user: User, group_id: int, week_start: date) -> WeekOu
 
     if primary_season is not None:
         _check_group_access(db, primary_season.id, group_id, user)
-    elif user.role != "admin":
+    elif user.role != UserRole.ADMIN:
         raise ServiceError("K této skupině nemáš přístup.", 403)
 
     checked_season_ids: set[int] = set()

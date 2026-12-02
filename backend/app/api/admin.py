@@ -15,7 +15,7 @@ from app.auth import get_password_hash
 from app.services.update_club_records import update_club_records
 from app.services.update_personal_bests import update_personal_bests
 from app.core.deps import AdminUser, CurrentUser, DbSession
-from app.models import Group, Swimmer, Training, User
+from app.models import Group, Swimmer, Training, User, UserRole
 from app.schemas.admin import (
     AdminUserOut,
     BulkUpdateSwimmersRequest,
@@ -349,7 +349,7 @@ def list_users(
     query = db.query(User)
 
     if pending is True:
-        query = query.filter(User.is_active == False, User.role == "coach")  # noqa: E712
+        query = query.filter(User.is_active == False, User.role == UserRole.COACH.value)  # noqa: E712
     elif pending is False:
         query = query.filter(User.is_active == True)  # noqa: E712
 
@@ -390,7 +390,7 @@ def delete_user(
     if not user:
         raise HTTPException(status_code=404, detail="Uživatel nenalezen.")
 
-    if user.role == "admin":
+    if user.role == UserRole.ADMIN:
         raise HTTPException(status_code=400, detail="Administrátora nelze smazat.")
 
     has_saved_trainings = db.query(Training).filter(Training.saved_by == user_id).first()
@@ -416,7 +416,7 @@ def reset_password(
     if not user:
         raise HTTPException(status_code=404, detail="Uživatel nenalezen.")
 
-    if user.role == "admin":
+    if user.role == UserRole.ADMIN:
         raise HTTPException(status_code=400, detail="Heslo administrátora nelze resetovat.")
 
     new_password = generate_password()

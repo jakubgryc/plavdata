@@ -13,7 +13,7 @@ from app.api.limiter import limiter
 from app.auth import ACCESS_TOKEN_EXPIRE_MINUTES, authenticate_user, create_access_token, get_password_hash, verify_password
 from app.core.config import get_settings
 from app.core.deps import CurrentUser, DbSession
-from app.models import User
+from app.models import User, UserRole
 from app.schemas.auth import (
     ChangePasswordRequest,
     ForgotPasswordRequest,
@@ -124,7 +124,7 @@ def register(data: RegisterRequest, request: Request, db: DbSession):
         username=data.username,
         email=data.email,
         hashed_password=get_password_hash(password),
-        role="coach",
+        role=UserRole.COACH.value,
         is_active=False,
     )
     db.add(new_user)
