@@ -172,7 +172,7 @@ export function FastestRelayCard({
                     component={Link}
                     fw={500}
                     c="inherit"
-                    to={`/swimmer/${swimmer.swimmerId}`}
+                    to={`/plavec/${swimmer.swimmerId}`}
                     className="textHoverLink"
                   >
                     {swimmer.surname} {swimmer.name}

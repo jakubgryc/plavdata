@@ -40,7 +40,7 @@ function Login() {
       const response = await authApi.login({ username, password });
       authApi.saveToken(response.access_token, response.username, response.role);
       window.dispatchEvent(new Event("storage"));
-      navigate(response.role === "admin" ? "/admin/control-center" : "/attendance");
+      navigate(response.role === "admin" ? "/admin/ovladaci-centrum" : "/dochazka");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Přihlášení se nezdařilo");
     } finally {
@@ -159,7 +159,7 @@ function Login() {
                 Zapomenuté heslo
               </Anchor>
             )}
-            <Anchor component={NavLink} to="/register" size="sm">
+            <Anchor component={NavLink} to="/registrace" size="sm">
               Jsem trenér - registrace
             </Anchor>
           </Stack>

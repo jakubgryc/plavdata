@@ -3,7 +3,7 @@ import { DatesProvider } from "@mantine/dates";
 import { Notifications } from "@mantine/notifications";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { createBrowserRouter, Navigate } from "react-router";
+import { createBrowserRouter, Navigate, type Params, useLocation, useParams } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import "dayjs/locale/cs";
 import "@mantine/core/styles.css";
@@ -38,9 +38,17 @@ function AdminEntry() {
   }
   const role = authApi.getRole();
   if (role === "admin") {
-    return <Navigate to="/admin/control-center" replace />;
+    return <Navigate to="/admin/ovladaci-centrum" replace />;
   }
-  return <Navigate to="/attendance" replace />;
+  return <Navigate to="/dochazka" replace />;
+}
+
+// Redirects an old URL to its Czech slug, keeping the :params and the query string/hash.
+function LegacyRedirect({ to }: { to: string | ((params: Params) => string) }) {
+  const params = useParams();
+  const { search, hash } = useLocation();
+  const pathname = typeof to === "function" ? to(params) : to;
+  return <Navigate to={{ pathname, search, hash }} replace />;
 }
 
 const router = createBrowserRouter([
@@ -53,47 +61,83 @@ const router = createBrowserRouter([
         element: <Home />,
       },
       {
-        path: "compare-swimmers",
+        path: "porovnani-plavcu",
         element: <CompareSwimmers />,
       },
       {
-        path: "personal-bests",
+        path: "compare-swimmers",
+        element: <LegacyRedirect to="/porovnani-plavcu" />,
+      },
+      {
+        path: "osobni-rekordy",
         element: <PersonalBests />,
       },
       {
-        path: "club-records",
+        path: "personal-bests",
+        element: <LegacyRedirect to="/osobni-rekordy" />,
+      },
+      {
+        path: "klubove-rekordy",
         element: <ClubRecords />,
       },
       {
-        path: "utils",
+        path: "club-records",
+        element: <LegacyRedirect to="/klubove-rekordy" />,
+      },
+      {
+        path: "nastroje",
         element: <Utils />,
       },
       {
-        path: "swimmer/:id",
+        path: "utils",
+        element: <LegacyRedirect to="/nastroje" />,
+      },
+      {
+        path: "plavec/:id",
         element: <SwimmerProfile />,
       },
       {
-        path: "competitions",
+        path: "swimmer/:id",
+        element: <LegacyRedirect to={({ id }) => `/plavec/${id}`} />,
+      },
+      {
+        path: "zavody",
         element: <Competitions />,
       },
       {
-        path: "competitions/:id",
+        path: "competitions",
+        element: <LegacyRedirect to="/zavody" />,
+      },
+      {
+        path: "zavody/:id",
         element: <CompetitionDetail />,
       },
       {
-        path: "attendance",
+        path: "competitions/:id",
+        element: <LegacyRedirect to={({ id }) => `/zavody/${id}`} />,
+      },
+      {
+        path: "dochazka",
         element: <AttendancePage />,
+      },
+      {
+        path: "attendance",
+        element: <LegacyRedirect to="/dochazka" />,
       },
       {
         path: "admin",
         element: <AdminEntry />,
       },
       {
-        path: "register",
+        path: "registrace",
         element: <RegisterPage />,
       },
       {
-        path: "admin/swimmers",
+        path: "register",
+        element: <LegacyRedirect to="/registrace" />,
+      },
+      {
+        path: "admin/plavci",
         element: (
           <RequireAdmin>
             <AdminSwimmersPage />
@@ -101,7 +145,11 @@ const router = createBrowserRouter([
         ),
       },
       {
-        path: "admin/groups",
+        path: "admin/swimmers",
+        element: <LegacyRedirect to="/admin/plavci" />,
+      },
+      {
+        path: "admin/skupiny",
         element: (
           <RequireAdmin>
             <AdminGroupsPage />
@@ -109,7 +157,11 @@ const router = createBrowserRouter([
         ),
       },
       {
-        path: "admin/control-center",
+        path: "admin/groups",
+        element: <LegacyRedirect to="/admin/skupiny" />,
+      },
+      {
+        path: "admin/ovladaci-centrum",
         element: (
           <RequireAdmin>
             <AdminControlCenterPage />
@@ -117,8 +169,16 @@ const router = createBrowserRouter([
         ),
       },
       {
-        path: "results",
+        path: "admin/control-center",
+        element: <LegacyRedirect to="/admin/ovladaci-centrum" />,
+      },
+      {
+        path: "vysledky",
         element: <Results />,
+      },
+      {
+        path: "results",
+        element: <LegacyRedirect to="/vysledky" />,
       },
       {
         path: "*",

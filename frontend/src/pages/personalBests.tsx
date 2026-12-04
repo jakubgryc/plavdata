@@ -165,7 +165,7 @@ function PersonalBests() {
                 <Box>
                   <Text
                     component={Link}
-                    to={`/swimmer/${record.swimmerId}`}
+                    to={`/plavec/${record.swimmerId}`}
                     className="textHoverLink"
                     size="sm"
                   >

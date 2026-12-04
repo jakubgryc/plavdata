@@ -164,7 +164,7 @@ function HoldersTable({ title, icon: Icon, iconColor, holders, isFetching }: Hol
                   <Text
                     className="textHoverLink"
                     component={Link}
-                    to={`/swimmer/${holder.swimmerId}`}
+                    to={`/plavec/${holder.swimmerId}`}
                     fw={500}
                     size="sm"
                   >

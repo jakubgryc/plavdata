@@ -187,7 +187,7 @@ export function EqualRelayTeamCard({
                         component={Link}
                         fw={500}
                         c={swimsTwice && !isFirstOccurrence ? "orange" : "inherit"}
-                        to={`/swimmer/${swimmer.swimmerId}`}
+                        to={`/plavec/${swimmer.swimmerId}`}
                         className="textHoverLink"
                       >
                         {swimmer.surname} {swimmer.name}

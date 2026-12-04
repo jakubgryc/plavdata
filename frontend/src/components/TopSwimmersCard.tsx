@@ -81,7 +81,7 @@ function SwimmerRow({ rank, name, surname, discipline, points, time, swimmerId }
           <Text
             className="textHoverLink"
             component={Link}
-            to={`/swimmer/${swimmerId}`}
+            to={`/plavec/${swimmerId}`}
             size="sm"
             fw={styles.fontWeight}
             truncate

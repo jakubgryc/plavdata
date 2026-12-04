@@ -296,7 +296,7 @@ export function GroupDetailModal({
                           key={swimmer.id}
                           style={{ cursor: "pointer" }}
                           onClick={() => {
-                            navigate(`/swimmer/${swimmer.id}`);
+                            navigate(`/plavec/${swimmer.id}`);
                             onClose();
                           }}
                         >

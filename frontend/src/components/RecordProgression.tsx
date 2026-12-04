@@ -384,7 +384,7 @@ function RecordProgression() {
                       <Text
                         className="textHoverLink"
                         component={Link}
-                        to={`/swimmer/${step.swimmerId}`}
+                        to={`/plavec/${step.swimmerId}`}
                         fw={500}
                         size="sm"
                       >

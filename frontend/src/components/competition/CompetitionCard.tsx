@@ -13,7 +13,7 @@ function CompetitionCard({ comp }: { comp: CompetitionListItem }) {
   return (
     <Paper
       component={Link}
-      to={`/competitions/${comp.id}`}
+      to={`/zavody/${comp.id}`}
       p="md"
       radius="md"
       withBorder
