@@ -60,7 +60,7 @@ function ResultsTable({ results, loading, page }: ResultsTableProps) {
                 <Table.Td>
                   <Text
                     component={Link}
-                    to={`/swimmer/${row.swimmerId}`}
+                    to={`/plavec/${row.swimmerId}`}
                     style={{ textDecoration: "none", fontWeight: 500 }}
                     className="textHoverLink"
                   >

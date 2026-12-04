@@ -96,7 +96,7 @@ function CompetitionTopResults({ swimmers }: CompetitionTopResultsProps) {
                   <Table.Td fw={600}>
                     <Text
                       component={Link}
-                      to={`/swimmer/${entry.swimmerId}`}
+                      to={`/plavec/${entry.swimmerId}`}
                       fw={600}
                       className="textHoverLink"
                     >

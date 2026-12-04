@@ -58,7 +58,7 @@ const Navbar = () => {
         Úvod
       </NavLink>
       <NavLink
-        to="/competitions"
+        to="/zavody"
         style={navLinkStyle}
         onClick={() => setOpened(false)}
         className="textHoverLink"
@@ -66,7 +66,7 @@ const Navbar = () => {
         Závody
       </NavLink>
       <NavLink
-        to="/results"
+        to="/vysledky"
         style={navLinkStyle}
         onClick={() => setOpened(false)}
         className="textHoverLink"
@@ -74,7 +74,7 @@ const Navbar = () => {
         Výsledky
       </NavLink>
       <NavLink
-        to="/compare-swimmers"
+        to="/porovnani-plavcu"
         style={navLinkStyle}
         onClick={() => setOpened(false)}
         className="textHoverLink"
@@ -82,7 +82,7 @@ const Navbar = () => {
         Porovnání plavců
       </NavLink>
       <NavLink
-        to="/personal-bests"
+        to="/osobni-rekordy"
         style={navLinkStyle}
         onClick={() => setOpened(false)}
         className="textHoverLink"
@@ -90,7 +90,7 @@ const Navbar = () => {
         Osobní rekordy
       </NavLink>
       <NavLink
-        to="/club-records"
+        to="/klubove-rekordy"
         style={navLinkStyle}
         onClick={() => setOpened(false)}
         className="textHoverLink"
@@ -98,7 +98,7 @@ const Navbar = () => {
         Klubové rekordy
       </NavLink>
       <NavLink
-        to="/utils"
+        to="/nastroje"
         style={navLinkStyle}
         onClick={() => setOpened(false)}
         className="textHoverLink"
@@ -107,7 +107,7 @@ const Navbar = () => {
       </NavLink>
       {isAuthenticated && (
         <NavLink
-          to="/attendance"
+          to="/dochazka"
           style={navLinkStyle}
           onClick={() => setOpened(false)}
           className="textHoverLink"
@@ -184,7 +184,7 @@ const Navbar = () => {
               <Menu.Dropdown>
                 <Menu.Item
                   component={NavLink}
-                  to="/attendance"
+                  to="/dochazka"
                   leftSection={<IconCalendarCheck size={14} />}
                 >
                   Docházka
@@ -193,7 +193,7 @@ const Navbar = () => {
                   <>
                     <Menu.Item
                       component={NavLink}
-                      to="/admin/control-center"
+                      to="/admin/ovladaci-centrum"
                       leftSection={<IconShield size={14} />}
                     >
                       Ovládací centrum
@@ -201,14 +201,14 @@ const Navbar = () => {
                     <Menu.Divider />
                     <Menu.Item
                       component={NavLink}
-                      to="/admin/swimmers"
+                      to="/admin/plavci"
                       leftSection={<IconUser size={14} />}
                     >
                       Správa plavců
                     </Menu.Item>
                     <Menu.Item
                       component={NavLink}
-                      to="/admin/groups"
+                      to="/admin/skupiny"
                       leftSection={<IconUser size={14} />}
                       onClick={() => setOpened(false)}
                     >
@@ -279,7 +279,7 @@ const Navbar = () => {
               <Menu.Dropdown>
                 <Menu.Item
                   component={NavLink}
-                  to="/attendance"
+                  to="/dochazka"
                   leftSection={<IconCalendarCheck size={14} />}
                   onClick={() => setOpened(false)}
                 >
@@ -289,7 +289,7 @@ const Navbar = () => {
                   <>
                     <Menu.Item
                       component={NavLink}
-                      to="/admin/control-center"
+                      to="/admin/ovladaci-centrum"
                       leftSection={<IconShield size={14} />}
                       onClick={() => setOpened(false)}
                     >
@@ -298,7 +298,7 @@ const Navbar = () => {
                     <Menu.Divider />
                     <Menu.Item
                       component={NavLink}
-                      to="/admin/swimmers"
+                      to="/admin/plavci"
                       leftSection={<IconUser size={14} />}
                       onClick={() => setOpened(false)}
                     >
@@ -306,7 +306,7 @@ const Navbar = () => {
                     </Menu.Item>
                     <Menu.Item
                       component={NavLink}
-                      to="/admin/groups"
+                      to="/admin/skupiny"
                       leftSection={<IconUser size={14} />}
                       onClick={() => setOpened(false)}
                     >

@@ -125,7 +125,7 @@ function CompetitionSwimmersTable({ swimmers }: CompetitionSwimmersTableProps) {
                     <Table.Td fw={600}>
                       <Text
                         component={Link}
-                        to={`/swimmer/${swimmer.swimmerId}`}
+                        to={`/plavec/${swimmer.swimmerId}`}
                         fw={600}
                         onClick={(e) => e.stopPropagation()}
                         className="textHoverLink"

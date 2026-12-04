@@ -30,7 +30,7 @@ function ClubRecordsTable({ records, title, subtitle, variant }: ClubRecordsTabl
             {subtitle}
           </Text>
         </Box>
-        <Anchor href="/club-records" size="sm" fw={500}>
+        <Anchor href="/klubove-rekordy" size="sm" fw={500}>
           <Group gap={4}>
             Všechny rekordy
             <IconArrowRight size={14} />
@@ -58,7 +58,7 @@ function ClubRecordsTable({ records, title, subtitle, variant }: ClubRecordsTabl
                   <Text
                     className="textHoverLink"
                     component={Link}
-                    to={`/swimmer/${record.swimmerId}`}
+                    to={`/plavec/${record.swimmerId}`}
                     fw={500}
                   >
                     {record.surname} {record.name}

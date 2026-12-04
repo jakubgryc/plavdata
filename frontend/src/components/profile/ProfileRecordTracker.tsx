@@ -46,7 +46,7 @@ function Holder({ chance, size }: { chance: RecordChance; size: "sm" | "xs" }) {
     <Text
       className="textHoverLink"
       component={Link}
-      to={`/swimmer/${chance.holderId}`}
+      to={`/plavec/${chance.holderId}`}
       size={size}
       c={size === "xs" ? "dimmed" : undefined}
       truncate

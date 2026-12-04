@@ -115,7 +115,7 @@ function CompetitionsTable({ competitions }: CompetitionsTableProps) {
                     >
                       <Text
                         component={Link}
-                        to={`/competitions/${comp.competitionId}`}
+                        to={`/zavody/${comp.competitionId}`}
                         fw={600}
                         style={{ color: "inherit", textDecoration: "none" }}
                         onClick={(e) => e.stopPropagation()}

@@ -61,7 +61,7 @@ function SwimmerSearch() {
     setSearchQuery("");
     setResults([]);
     setIsFocused(false);
-    navigate(`/swimmer/${swimmerId}`);
+    navigate(`/plavec/${swimmerId}`);
   };
 
   const showDropdown = isFocused && (results.length > 0 || isLoading);

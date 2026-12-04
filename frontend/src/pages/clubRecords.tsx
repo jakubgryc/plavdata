@@ -315,7 +315,7 @@ function ClubRecords() {
                         >
                           <Text
                             component={Link}
-                            to={`/swimmer/${data.swimmerId}`}
+                            to={`/plavec/${data.swimmerId}`}
                             className="textHoverLink"
                             size="xs"
                           >
