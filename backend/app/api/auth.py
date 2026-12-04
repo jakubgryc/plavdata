@@ -3,28 +3,31 @@ Authentication API endpoints.
 """
 
 import logging
-import os
 import re
 from datetime import timedelta
-from typing import Annotated, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel
-from sqlalchemy import func, or_
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, HTTPException, Request, Response, status
+from sqlalchemy import func, or_, select
 
 from app.api.limiter import limiter
 from app.auth import (
     ACCESS_TOKEN_EXPIRE_MINUTES,
     authenticate_user,
     create_access_token,
-    get_current_user,
     get_password_hash,
     verify_password,
 )
-from app.db import get_db
-from app.models import User
+from app.core.config import get_settings
+from app.core.deps import CurrentUser, DbSession
+from app.models import User, UserRole
+from app.schemas.auth import (
+    ChangePasswordRequest,
+    ForgotPasswordRequest,
+    LoginRequest,
+    LoginResponse,
+    RegisterRequest,
+    UserResponse,
+)
 from app.services.email import generate_password, send_email
 
 logger = logging.getLogger(__name__)
@@ -32,49 +35,9 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["auth"])
 
 
-class LoginRequest(BaseModel):
-    # Accepts either a username or an email address.
-    username: str
-    password: str
-
-
-class LoginResponse(BaseModel):
-    access_token: str
-    token_type: str
-    username: str
-    role: str
-
-
-class UserResponse(BaseModel):
-    id: int
-    username: str
-    email: Optional[str] = None
-    role: str
-    is_active: bool
-
-    class Config:
-        from_attributes = True
-
-
-class RegisterRequest(BaseModel):
-    email: str
-    username: str
-
-
-class ChangePasswordRequest(BaseModel):
-    current_password: str
-    new_password: str
-
-
-class ForgotPasswordRequest(BaseModel):
-    email: str
-
-
 @router.post("/auth/login", response_model=LoginResponse)
 @limiter.limit("10/minute")
-async def login(
-    login_data: LoginRequest, request: Request, db: Session = Depends(get_db)
-):
+def login(login_data: LoginRequest, request: Request, db: DbSession):
     """
     Authenticate user and return JWT token.
     """
@@ -82,20 +45,16 @@ async def login(
     if not user:
         # Check if the account exists but is pending approval (inactive),
         # and the submitted password is correct — only then reveal the pending state.
-        pending_user = (
-            db.query(User)
-            .filter(
+        pending_user = db.scalars(
+            select(User).where(
                 or_(
                     User.username == login_data.username,
                     User.email == login_data.username,
                 ),
                 User.is_active,
             )
-            .first()
-        )
-        if pending_user and verify_password(
-            login_data.password, pending_user.hashed_password
-        ):
+        ).first()
+        if pending_user and verify_password(login_data.password, pending_user.hashed_password):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Účet čeká na schválení administrátorem.",
@@ -120,7 +79,7 @@ async def login(
 
 
 @router.get("/auth/me", response_model=UserResponse)
-async def get_me(current_user: Annotated[User, Depends(get_current_user)]):
+def get_me(current_user: CurrentUser):
     """
     Get current authenticated user info.
     """
@@ -129,9 +88,7 @@ async def get_me(current_user: Annotated[User, Depends(get_current_user)]):
 
 @router.post("/auth/register", status_code=status.HTTP_201_CREATED)
 @limiter.limit("5/hour")
-async def register(
-    data: RegisterRequest, request: Request, db: Session = Depends(get_db)
-):
+def register(data: RegisterRequest, request: Request, db: DbSession):
     """
     Register a new user account. Sends password via email if successful.
     """
@@ -151,11 +108,9 @@ async def register(
         )
 
     # Check if username is taken (case-insensitive exact match; avoid ilike wildcards)
-    existing_username = (
-        db.query(User)
-        .filter(func.lower(User.username) == data.username.lower())
-        .first()
-    )
+    existing_username = db.scalars(
+        select(User).where(func.lower(User.username) == data.username.lower())
+    ).first()
     if existing_username:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -163,9 +118,9 @@ async def register(
         )
 
     # Check if email already exists (case-insensitive) - anti-enumeration
-    existing_email = (
-        db.query(User).filter(func.lower(User.email) == data.email.lower()).first()
-    )
+    existing_email = db.scalars(
+        select(User).where(func.lower(User.email) == data.email.lower())
+    ).first()
     if existing_email:
         return {"message": "Pokud je adresa volná, poslali jsme ti heslo na e-mail."}
 
@@ -175,7 +130,7 @@ async def register(
         username=data.username,
         email=data.email,
         hashed_password=get_password_hash(password),
-        role="coach",
+        role=UserRole.COACH.value,
         is_active=False,
     )
     db.add(new_user)
@@ -192,17 +147,17 @@ async def register(
     )
 
     try:
-        await run_in_threadpool(send_email, data.email, subject, body)
-    except Exception:
+        send_email(data.email, subject, body)
+    except Exception as exc:
         logger.exception("Failed to send registration email")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Odeslání e-mailu se nezdařilo, kontaktuj administrátora.",
-        )
+        ) from exc
 
     # Notify admin(s) about the new registration (best effort — never fails
     # the registration itself; the coach email is already out).
-    admin_notify = os.getenv("ADMIN_NOTIFY_EMAIL", "").strip()
+    admin_notify = get_settings().admin_notify_email.strip()
     if admin_notify:
         notify_body = (
             "Nová registrace v plavdata:\n\n"
@@ -213,22 +168,18 @@ async def register(
         )
         for addr in [a.strip() for a in admin_notify.split(",") if a.strip()]:
             try:
-                await run_in_threadpool(
-                    send_email, addr, "plavdata: nová registrace trenéra", notify_body
-                )
+                send_email(addr, "plavdata: nová registrace trenéra", notify_body)
             except Exception:
-                logger.exception(
-                    "Failed to send admin registration notification to %s", addr
-                )
+                logger.exception("Failed to send admin registration notification to %s", addr)
 
     return {"message": "Pokud je adresa volná, poslali jsme ti heslo na e-mail."}
 
 
 @router.post("/auth/change-password", status_code=status.HTTP_204_NO_CONTENT)
-async def change_password(
+def change_password(
     data: ChangePasswordRequest,
-    current_user: Annotated[User, Depends(get_current_user)],
-    db: Session = Depends(get_db),
+    current_user: CurrentUser,
+    db: DbSession,
 ):
     """
     Change password for the current authenticated user.
@@ -256,19 +207,15 @@ async def change_password(
 
 @router.post("/auth/forgot-password")
 @limiter.limit("5/hour")
-async def forgot_password(
-    data: ForgotPasswordRequest, request: Request, db: Session = Depends(get_db)
-):
+def forgot_password(data: ForgotPasswordRequest, request: Request, db: DbSession):
     """
     Reset password by email. Always returns the same generic response
     to prevent email enumeration.
     """
-    generic_message = {
-        "message": "Pokud je e-mail registrován, poslali jsme ti nové heslo."
-    }
+    generic_message = {"message": "Pokud je e-mail registrován, poslali jsme ti nové heslo."}
 
     # Look up user by email (case-insensitive)
-    user = db.query(User).filter(func.lower(User.email) == data.email.lower()).first()
+    user = db.scalars(select(User).where(func.lower(User.email) == data.email.lower())).first()
     if not user:
         return generic_message
 
@@ -288,7 +235,7 @@ async def forgot_password(
     )
 
     try:
-        await run_in_threadpool(send_email, user.email, subject, body)
+        send_email(user.email, subject, body)
     except Exception:
         # Restore old hash so user is not locked out with an unknown password.
         # Return the same generic response to avoid leaking email existence

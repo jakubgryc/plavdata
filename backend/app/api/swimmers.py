@@ -1,16 +1,14 @@
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, or_
-from sqlalchemy.orm import Session, contains_eager, joinedload
+from fastapi import APIRouter, HTTPException, Query
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import contains_eager, joinedload
 
-from app.api.schemas import (
-    BaseSwimmerOut,
-    GroupedSwimmersOut,
-    SwimmerProfileResponse,
-    SwimmerSearchResult,
-)
-from app.crud.swimmer_profile import (
+from app.core.deps import DbSession
+from app.models import Group, Swimmer
+from app.schemas.profile import SwimmerProfileResponse
+from app.schemas.swimmers import BaseSwimmerOut, GroupedSwimmersOut, SwimmerSearchResult
+from app.services.swimmer_profile import (
     get_swimmer_basic_info,
     get_swimmer_club_records,
     get_swimmer_competitions,
@@ -22,8 +20,6 @@ from app.crud.swimmer_profile import (
     get_swimmer_stats,
     get_swimmer_top_results,
 )
-from app.db import get_db
-from app.models import Group, Swimmer
 
 router = APIRouter(
     prefix="/swimmers",
@@ -38,23 +34,19 @@ VIEW_VISIBILITY_FLAGS = {
 
 
 @router.get("", response_model=list[BaseSwimmerOut])
-async def get_swimmers(db: Session = Depends(get_db)):
+def get_swimmers(db: DbSession):
     """Get all swimmers that belong to a group."""
-    swimmers = (
-        db.query(Swimmer)
-        .filter(Swimmer.group_id.isnot(None))
-        .options(joinedload(Swimmer.personal_bests))
-        .all()
-    )
+    swimmers = db.scalars(select(Swimmer).where(Swimmer.group_id.isnot(None))).all()
     return swimmers
 
 
 @router.get("/grouped", response_model=list[GroupedSwimmersOut])
-async def get_swimmers_grouped(
-    view: Literal["relay_builder", "comparison"] = Query(
-        ..., description="Public view to list swimmers for"
-    ),
-    db: Session = Depends(get_db),
+def get_swimmers_grouped(
+    db: DbSession,
+    view: Annotated[
+        Literal["relay_builder", "comparison"],
+        Query(description="Public view to list swimmers for"),
+    ],
 ):
     """
     Get swimmers visible in the given view, grouped by their group.
@@ -64,14 +56,13 @@ async def get_swimmers_grouped(
     """
     visibility_flag = VIEW_VISIBILITY_FLAGS[view]
 
-    swimmers = (
-        db.query(Swimmer)
+    swimmers = db.scalars(
+        select(Swimmer)
         .join(Group, Swimmer.group_id == Group.id)
-        .filter(visibility_flag.is_(True))
+        .where(visibility_flag.is_(True))
         .order_by(Group.display_order, Group.name, Swimmer.surname, Swimmer.name)
         .options(contains_eager(Swimmer.group_rel))
-        .all()
-    )
+    ).all()
 
     grouped: dict[int, dict] = {}
     for swimmer in swimmers:
@@ -89,7 +80,7 @@ async def get_swimmers_grouped(
 
 
 @router.get("/{swimmer_id}/profile", response_model=SwimmerProfileResponse)
-async def get_swimmer_profile(swimmer_id: int, db: Session = Depends(get_db)):
+def get_swimmer_profile(swimmer_id: int, db: DbSession):
     """Get comprehensive profile information for a swimmer."""
     basic_info = get_swimmer_basic_info(db, swimmer_id)
     if not basic_info:
@@ -120,11 +111,11 @@ async def get_swimmer_profile(swimmer_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/search", response_model=list[SwimmerSearchResult])
-async def search_swimmers(
-    query: str = Query(
-        ..., min_length=1, description="Search query for swimmer name or surname"
-    ),
-    db: Session = Depends(get_db),
+def search_swimmers(
+    db: DbSession,
+    query: Annotated[
+        str, Query(min_length=1, description="Search query for swimmer name or surname")
+    ],
 ):
     """
     Search swimmers by name or surname. Returns matching swimmers for autocomplete.
@@ -141,9 +132,9 @@ async def search_swimmers(
     fullname_combo_1 = func.concat(Swimmer.surname, " ", Swimmer.name)
     fullname_combo_2 = func.concat(Swimmer.name, " ", Swimmer.surname)
 
-    matching_swimmers = (
-        db.query(Swimmer)
-        .filter(
+    matching_swimmers = db.scalars(
+        select(Swimmer)
+        .where(
             or_(
                 postgres_unaccent(Swimmer.name).contains(db_query),
                 postgres_unaccent(Swimmer.surname).contains(db_query),
@@ -154,8 +145,7 @@ async def search_swimmers(
         .order_by(Swimmer.surname, Swimmer.name)
         .options(joinedload(Swimmer.group_rel))
         .limit(20)
-        .all()
-    )
+    ).all()
 
     return [
         SwimmerSearchResult(

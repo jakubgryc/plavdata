@@ -1,19 +1,19 @@
-import os
+from collections.abc import Iterator
 
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, declarative_base
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
-DATABASE_URL = os.getenv("DATABASE_URL")
+from app.core.config import get_settings
 
-if not DATABASE_URL:
-    raise ValueError("DATABASE_URL environment variable is not set.")
-
-engine = create_engine(DATABASE_URL)
+engine = create_engine(get_settings().database_url)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-Base = declarative_base()
 
 
-def get_db():
+class Base(DeclarativeBase):
+    pass
+
+
+def get_db() -> Iterator[Session]:
     """
     Dependency that provides a database session.
     """

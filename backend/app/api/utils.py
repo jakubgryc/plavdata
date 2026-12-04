@@ -1,18 +1,18 @@
-from typing import List
-
-from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel
-from pydantic.alias_generators import to_camel
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, HTTPException, Request
 
 from app.api.limiter import limiter
-from app.api.schemas import BestRelayResponse, EqualRelaysResponse
-from app.crud.tools.best_relay import (
+from app.core.deps import DbSession
+from app.schemas.relay import (
+    BestRelayRequest,
+    BestRelayResponse,
+    EqualRelaysRequest,
+    EqualRelaysResponse,
+)
+from app.services.relay import (
     calculate_best_freestyle_relay,
     calculate_best_medley_relay,
     calculate_equal_relays,
 )
-from app.db import get_db
 
 router = APIRouter(
     prefix="/utils",
@@ -20,29 +20,9 @@ router = APIRouter(
 )
 
 
-class BestRelayRequest(BaseModel):
-    swimmer_ids: List[int]
-    relay_type: str = "freestyle"
-
-    class Config:
-        alias_generator = to_camel
-        populate_by_name = True
-
-
-class EqualRelaysRequest(BaseModel):
-    swimmer_ids: List[int]
-    num_relays: int = 2
-
-    class Config:
-        alias_generator = to_camel
-        populate_by_name = True
-
-
 @router.post("/best-relay", response_model=BestRelayResponse)
 @limiter.limit("20/minute")
-async def calculate_best_relay(
-    data: BestRelayRequest, request: Request, db: Session = Depends(get_db)
-):
+def calculate_best_relay(data: BestRelayRequest, request: Request, db: DbSession):
     if len(data.swimmer_ids) < 4:
         raise HTTPException(status_code=400, detail="At least 4 swimmers required")
 
@@ -73,9 +53,7 @@ async def calculate_best_relay(
 
 @router.post("/equal-relays", response_model=EqualRelaysResponse)
 @limiter.limit("20/minute")
-async def calculate_equal_relays_endpoint(
-    data: EqualRelaysRequest, request: Request, db: Session = Depends(get_db)
-):
+def calculate_equal_relays_endpoint(data: EqualRelaysRequest, request: Request, db: DbSession):
     """
     Split swimmers into balanced teams for equal relays.
 

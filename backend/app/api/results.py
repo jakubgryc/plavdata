@@ -1,27 +1,31 @@
-from datetime import datetime
 from collections import defaultdict
-from typing import List, Optional
-from pydantic import BaseModel
-from pydantic.alias_generators import to_camel
+from contextlib import suppress
+from datetime import datetime
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import and_, func
-from sqlalchemy.orm import Session, contains_eager
+from fastapi import APIRouter, HTTPException, Query
+from sqlalchemy import and_, func, select
+from sqlalchemy.orm import contains_eager
 
-from app.models import Swimmer, Discipline, Course, Result
 from app.constants import EXCLUDED_COMPETITION_LOCATIONS
-from app.crud.results import (
+from app.core.deps import DbSession
+from app.models import Course, Discipline, Result, Swimmer
+from app.schemas.common import CourseOut, DisciplineOut
+from app.schemas.results import (
+    ClubRecordOut,
+    ComparisonRequest,
+    PaginatedSwimmerResultRowOut,
+    RecordHolderOut,
+    RecordProgressionStepOut,
+    ResultOut,
+    SwimmerResultOut,
+    SwimmerResultRowOut,
+)
+from app.schemas.swimmers import SwimmerOut
+from app.services.results import (
     get_club_records,
     get_record_holders,
     get_record_progression,
-)
-from app.db import get_db
-from app.api.schemas import (
-    SwimmerResultOut,
-    ResultOut,
-    SwimmerOut,
-    DisciplineOut,
-    CourseOut,
 )
 
 router = APIRouter(
@@ -30,40 +34,14 @@ router = APIRouter(
 )
 
 
-class ComparisonRequest(BaseModel):
-    swimmer_ids: List[int]
-    discipline_code: str
-    course: Optional[int] = 25
-
-
-class ClubRecordOut(BaseModel):
-    discipline_code: str
-    age_category: str
-    swimmer_id: int
-    name: str
-    surname: str
-    birth_year: int
-    sex: str
-    time: int
-    age_at_result: int
-    split_time: Optional[bool] = None
-    relay_part: Optional[bool] = None
-    competition_location: Optional[str] = None
-    date: datetime
-
-    class Config:
-        alias_generator = to_camel
-        populate_by_name = True
-
-
 @router.post(
     "/compare",
     summary="Get results for given swimmers grouped by swimmer",
-    response_model=List[SwimmerResultOut],
+    response_model=list[SwimmerResultOut],
 )
-async def get_results(
+def get_results(
     request: ComparisonRequest,
-    db: Session = Depends(get_db),
+    db: DbSession,
 ):
     """
     Returns a list of objects, one per swimmer_id:
@@ -77,22 +55,21 @@ async def get_results(
     discipline_code = request.discipline_code
     course = request.course
 
-    query = (
-        db.query(Result)
+    query = db.scalars(
+        select(Result)
         .join(Result.swimmer)
         .join(Result.discipline)
         .join(Result.course)
-        .filter(Swimmer.id.in_(swimmer_ids))
-        .filter(Discipline.code == discipline_code)
-        .filter(Course.length == course)
+        .where(Swimmer.id.in_(swimmer_ids))
+        .where(Discipline.code == discipline_code)
+        .where(Course.length == course)
         .options(
             contains_eager(Result.swimmer).joinedload(Swimmer.group_rel),
             contains_eager(Result.discipline),
             contains_eager(Result.course),
         )
         .order_by(Swimmer.surname.asc(), Result.date.asc())
-        .all()
-    )
+    ).all()
 
     # Group results by swimmer while preserving order of appearance from the query
     grouped = defaultdict(list)
@@ -102,13 +79,13 @@ async def get_results(
             grouped[sid] = {"swimmer": r.swimmer, "results": []}
         grouped[sid]["results"].append(r)
 
-    swimmer_results: List[SwimmerResultOut] = []
-    for sid, data in grouped.items():
+    swimmer_results: list[SwimmerResultOut] = []
+    for data in grouped.values():
         swimmer_model = data["swimmer"]
 
         swimmer_out = SwimmerOut.with_age(swimmer_model)
 
-        results_out: List[ResultOut] = []
+        results_out: list[ResultOut] = []
         for r in data["results"]:
             # Rename freestyle discipline to VZ
             discipline_out = DisciplineOut.rename_freestyle(r.discipline)
@@ -132,43 +109,23 @@ async def get_results(
             )
             results_out.append(result_out)
 
-        swimmer_results.append(
-            SwimmerResultOut(swimmer=swimmer_out, results=results_out)
-        )
+        swimmer_results.append(SwimmerResultOut(swimmer=swimmer_out, results=results_out))
     return swimmer_results
-
-
-class RecordProgressionStepOut(BaseModel):
-    result_id: int
-    swimmer_id: int
-    name: str
-    surname: str
-    time: int
-    previous_time: Optional[int] = None
-    age_at_result: Optional[int] = None
-    split_time: Optional[bool] = None
-    relay_part: Optional[bool] = None
-    competition_location: Optional[str] = None
-    date: datetime
-
-    class Config:
-        alias_generator = to_camel
-        populate_by_name = True
 
 
 @router.get(
     "/record-progression",
     summary="Get historical progression of a club record",
-    response_model=List[RecordProgressionStepOut],
+    response_model=list[RecordProgressionStepOut],
 )
-async def get_record_progression_endpoint(
-    db: Session = Depends(get_db),
-    discipline_code: str = Query(..., description="e.g. '100 VZ'"),
-    course: int = Query(25, description="Pool length in meters, 25 or 50"),
-    sex: str = Query(..., description="'male' or 'female'"),
-    age_category: str = Query(
-        "open", description="Age category code, e.g. '12' or 'open'"
-    ),
+def get_record_progression_endpoint(
+    db: DbSession,
+    discipline_code: Annotated[str, Query(description="e.g. '100 VZ'")],
+    sex: Annotated[str, Query(description="'male' or 'female'")],
+    course: Annotated[int, Query(description="Pool length in meters, 25 or 50")] = 25,
+    age_category: Annotated[
+        str, Query(description="Age category code, e.g. '12' or 'open'")
+    ] = "open",
 ):
     """
     Returns the chronological progression of the club record for the given
@@ -201,11 +158,11 @@ async def get_record_progression_endpoint(
 @router.get(
     "/club-records",
     summary="Get all club records for a given course",
-    response_model=List[ClubRecordOut],
+    response_model=list[ClubRecordOut],
 )
-async def get_all_club_records(
+def get_all_club_records(
+    db: DbSession,
     course: int = 25,
-    db: Session = Depends(get_db),
 ):
     """
     Returns all club records for the given course length.
@@ -234,26 +191,12 @@ async def get_all_club_records(
     return club_records_out
 
 
-class RecordHolderOut(BaseModel):
-    swimmer_id: int
-    name: str
-    surname: str
-    sex: str
-    record_count: int
-    record_count_25: int
-    record_count_50: int
-
-    class Config:
-        alias_generator = to_camel
-        populate_by_name = True
-
-
 @router.get(
     "/record-holders",
     summary="Rank swimmers by number of club records held",
-    response_model=List[RecordHolderOut],
+    response_model=list[RecordHolderOut],
 )
-async def get_all_record_holders(db: Session = Depends(get_db)):
+def get_all_record_holders(db: DbSession):
     """
     Returns swimmers ranked by how many club records they currently hold
     in total (across both course lengths), most records first, including
@@ -275,56 +218,24 @@ async def get_all_record_holders(db: Session = Depends(get_db)):
     ]
 
 
-class SwimmerResultRowOut(BaseModel):
-    result_id: int
-    swimmer_id: int
-    swimmer_name: str
-    swimmer_surname: str
-    split_time: bool
-    relay_part: bool
-    birth_year: int
-    time: int
-    points: Optional[int] = None
-    pool_length: int
-    location: Optional[str] = None
-    date: datetime
-
-    class Config:
-        alias_generator = to_camel
-        populate_by_name = True
-
-
-class PaginatedSwimmerResultRowOut(BaseModel):
-    total: int
-    page: int
-    page_limit: int
-    results: List[SwimmerResultRowOut]
-
-    class Config:
-        alias_generator = to_camel
-        populate_by_name = True
-
-
-@router.get(
-    "/statistics", summary="Get results", response_model=PaginatedSwimmerResultRowOut
-)
-async def get_statistics(
-    db: Session = Depends(get_db),
-    course: Optional[str] = Query(
-        None, description="Pool length in meters, e.g. '25' or '50'"
-    ),
-    discipline_code: str = Query(...),
-    gender: str = Query(...),
-    age_category: str = Query("open"),
-    time_type: str = Query("onlyFinal"),
-    view_mode: str = Query("best"),
-    date_from: Optional[str] = Query(None),
-    date_to: Optional[str] = Query(None),
-    page: int = Query(1, ge=1),
-    page_limit: int = Query(25, ge=1, le=100),
+@router.get("/statistics", summary="Get results", response_model=PaginatedSwimmerResultRowOut)
+def get_statistics(
+    db: DbSession,
+    discipline_code: Annotated[str, Query()],
+    gender: Annotated[str, Query()],
+    course: Annotated[
+        str | None, Query(description="Pool length in meters, e.g. '25' or '50'")
+    ] = None,
+    age_category: Annotated[str, Query()] = "open",
+    time_type: Annotated[str, Query()] = "onlyFinal",
+    view_mode: Annotated[str, Query()] = "best",
+    date_from: Annotated[str | None, Query()] = None,
+    date_to: Annotated[str | None, Query()] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_limit: Annotated[int, Query(ge=1, le=100)] = 25,
 ):
     query = (
-        db.query(
+        select(
             Result.id.label("result_id"),
             Swimmer.id.label("swimmer_id"),
             Swimmer.name.label("swimmer_name"),
@@ -350,10 +261,8 @@ async def get_statistics(
     filters.append(Swimmer.sex == gender)
 
     if course:
-        try:
+        with suppress(ValueError):
             filters.append(Course.length == int(course))
-        except ValueError:
-            pass
 
     if time_type == "onlyFinal":
         filters.append(Result.split_time.is_(False))
@@ -376,22 +285,16 @@ async def get_statistics(
 
     if view_mode == "best":
         ranked = query.add_columns(
-            func.row_number()
-            .over(partition_by=Swimmer.id, order_by=Result.time)
-            .label("rn")
+            func.row_number().over(partition_by=Swimmer.id, order_by=Result.time).label("rn")
         ).subquery()
-        query = (
-            db.query(ranked)
-            .filter(ranked.c.rn == 1)
-            .order_by(ranked.c.time, ranked.c.date)
-        )
-        total = query.count()
+        query = select(ranked).where(ranked.c.rn == 1).order_by(ranked.c.time, ranked.c.date)
+        total = db.scalar(select(func.count()).select_from(query.subquery()))
     else:
-        total = query.count()
+        total = db.scalar(select(func.count()).select_from(query.subquery()))
         query = query.order_by(Result.time, Result.date)
 
     offset = (page - 1) * page_limit
-    rows = query.offset(offset).limit(page_limit).all()
+    rows = db.execute(query.offset(offset).limit(page_limit)).all()
     rows_out = [
         SwimmerResultRowOut(
             result_id=row.result_id,

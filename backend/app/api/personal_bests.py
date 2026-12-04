@@ -1,19 +1,21 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.orm import Session, joinedload, contains_eager
-from sqlalchemy import case
-from typing import List, Optional
-from pydantic import BaseModel
 from collections import defaultdict
+from typing import Annotated
 
-from app.models import Group, PersonalBest, Swimmer, Discipline, Course
-from app.db import get_db
-from app.api.schemas import (
+from fastapi import APIRouter, HTTPException, Query
+from sqlalchemy import case, select
+from sqlalchemy.orm import contains_eager, joinedload
+
+from app.constants import DISCIPLINE_ORDER
+from app.core.deps import DbSession
+from app.models import Course, Discipline, Group, PersonalBest, Swimmer
+from app.schemas.personal_bests import (
+    PBGroupOut,
+    PersonalBestFilter,
     PersonalBestOut,
     PersonalBestStrippedOut,
     SwimmerPersonalBestOut,
-    SwimmerOut,
 )
-from app.constants import DISCIPLINE_ORDER
+from app.schemas.swimmers import SwimmerOut
 
 router = APIRouter(
     prefix="/personal_bests",
@@ -32,37 +34,14 @@ def discipline_case():
     )
 
 
-class PBGroupOut(BaseModel):
-    """
-    A group that has at least one swimmer visible in the personal bests view.
-    """
-
-    id: int
-    display_name_cs: str
-
-    class Config:
-        from_attributes = True
-
-
-class PB_Payload(BaseModel):
-    """
-    Payload for filtering personal bests.
-    """
-
-    swimmer_ids: Optional[List[int]] = None
-    discipline_ids: Optional[List[int]] = None
-    course: Optional[int] = 25
-
-
 @router.post("", response_model=list[PersonalBestOut])
-async def get_personal_bests(payload: PB_Payload, db: Session = Depends(get_db)):
+def get_personal_bests(payload: PersonalBestFilter, db: DbSession):
     """Get personal bests filtered by swimmer IDs, discipline IDs, and course length."""
-    payload = dict(payload)
-    swimmer_ids = payload.get("swimmer_ids", [])
-    discipline_ids = payload.get("discipline_ids", [])
-    course = payload.get("course", 25)
+    swimmer_ids = payload.swimmer_ids
+    discipline_ids = payload.discipline_ids
+    course = payload.course
 
-    query = db.query(PersonalBest).options(
+    query = select(PersonalBest).options(
         joinedload(PersonalBest.swimmer).joinedload(Swimmer.group_rel),
         joinedload(PersonalBest.discipline),
         joinedload(PersonalBest.course),
@@ -86,67 +65,64 @@ async def get_personal_bests(payload: PB_Payload, db: Session = Depends(get_db))
     if course:
         query = query.filter(Course.length == course)
 
-    personal_bests = query.all()
+    personal_bests = db.scalars(query).all()
 
     return [PersonalBestOut.with_ages(pb) for pb in personal_bests]
 
 
 @router.get("/groups", response_model=list[PBGroupOut])
-async def get_personal_bests_groups(db: Session = Depends(get_db)):
+def get_personal_bests_groups(db: DbSession):
     """
     Get groups that have at least one swimmer visible in the personal bests view.
     Used to render the group tabs on the personal bests page.
     """
-    groups = (
-        db.query(Group)
+    groups = db.scalars(
+        select(Group)
         .join(Swimmer, Swimmer.group_id == Group.id)
-        .filter(Swimmer.show_in_personal_bests.is_(True))
+        .where(Swimmer.show_in_personal_bests.is_(True))
         .distinct()
         .order_by(Group.display_order, Group.name)
-        .all()
-    )
+    ).all()
     return groups
 
 
-@router.get("/grouped")
-async def get_personal_bests_by_group(
+@router.get("/grouped", response_model=list[SwimmerPersonalBestOut])
+def get_personal_bests_by_group(
+    db: DbSession,
     group_id: int,
-    course: Optional[int] = Query(25, description="Course length (25 or 50)"),
-    db: Session = Depends(get_db),
+    course: Annotated[int | None, Query(description="Course length (25 or 50)")] = 25,
 ):
     """
     Get personal bests for a specific group.
     Only swimmers enabled for the personal bests view are included.
     """
-    group = db.query(Group).filter(Group.id == group_id).first()
+    group = db.scalars(select(Group).where(Group.id == group_id)).first()
     if not group:
         raise HTTPException(status_code=404, detail="Group not found")
 
-    swimmers_in_group = (
-        db.query(Swimmer)
-        .filter(Swimmer.group_id == group_id)
-        .filter(Swimmer.show_in_personal_bests.is_(True))
+    swimmers_in_group = db.scalars(
+        select(Swimmer)
+        .where(Swimmer.group_id == group_id)
+        .where(Swimmer.show_in_personal_bests.is_(True))
         .order_by(Swimmer.surname.asc(), Swimmer.name.asc())
         .options(joinedload(Swimmer.group_rel))
-        .all()
-    )
+    ).all()
 
-    pbs = (
-        db.query(PersonalBest)
+    pbs = db.scalars(
+        select(PersonalBest)
         .join(PersonalBest.swimmer)
         .join(PersonalBest.discipline)
         .join(PersonalBest.course)
-        .filter(Swimmer.group_id == group_id)
-        .filter(Swimmer.show_in_personal_bests.is_(True))
-        .filter(Course.length == course)
+        .where(Swimmer.group_id == group_id)
+        .where(Swimmer.show_in_personal_bests.is_(True))
+        .where(Course.length == course)
         .options(
             contains_eager(PersonalBest.swimmer).joinedload(Swimmer.group_rel),
             contains_eager(PersonalBest.discipline),
             contains_eager(PersonalBest.course),
         )
         .order_by(Swimmer.surname.asc(), Swimmer.name, discipline_case().asc())
-        .all()
-    )
+    ).all()
 
     pbs_with_ages = [PersonalBestOut.with_ages(pb) for pb in pbs]
 
@@ -160,7 +136,7 @@ async def get_personal_bests_by_group(
         )
         swimmers[swimmer_id] = pb.swimmer
 
-    result: List[SwimmerPersonalBestOut] = []
+    result: list[SwimmerPersonalBestOut] = []
 
     for swimmer in swimmers_in_group:
         # Get the PBs for the current swimmer. It will be an empty list if they have none.
@@ -183,44 +159,39 @@ async def get_personal_bests_by_group(
 
 
 @router.get("/swimmer/{swimmer_id}")
-async def get_personal_bests_by_swimmer(swimmer_id: int, db: Session = Depends(get_db)):
+def get_personal_bests_by_swimmer(swimmer_id: int, db: DbSession):
     """
     Get personal bests for a specific swimmer.
     """
-    swimmer = db.query(Swimmer).filter(Swimmer.id == swimmer_id).first()
+    swimmer = db.scalars(select(Swimmer).where(Swimmer.id == swimmer_id)).first()
     if not swimmer:
         raise HTTPException(status_code=404, detail="Swimmer not found")
 
-    personal_bests = (
-        db.query(PersonalBest).filter(PersonalBest.swimmer_id == swimmer_id).all()
-    )
+    personal_bests = db.scalars(
+        select(PersonalBest).where(PersonalBest.swimmer_id == swimmer_id)
+    ).all()
 
     return personal_bests
 
 
 @router.get("/swimmer/{swimmer_id}/discipline/{discipline_id}")
-async def get_personal_best_by_discipline(
-    swimmer_id: int, discipline_id: int, db: Session = Depends(get_db)
-):
+def get_personal_best_by_discipline(swimmer_id: int, discipline_id: int, db: DbSession):
     """
     Get personal best for a specific swimmer and discipline.
     """
-    swimmer = db.query(Swimmer).filter(Swimmer.id == swimmer_id).first()
+    swimmer = db.scalars(select(Swimmer).where(Swimmer.id == swimmer_id)).first()
     if not swimmer:
         raise HTTPException(status_code=404, detail="Swimmer not found")
 
-    discipline = db.query(Discipline).filter(Discipline.id == discipline_id).first()
+    discipline = db.scalars(select(Discipline).where(Discipline.id == discipline_id)).first()
     if not discipline:
         raise HTTPException(status_code=404, detail="Discipline not found")
 
-    personal_best = (
-        db.query(PersonalBest)
-        .filter(
-            PersonalBest.swimmer_id == swimmer_id,
-            PersonalBest.discipline_id == discipline_id,
+    personal_best = db.scalars(
+        select(PersonalBest).where(
+            PersonalBest.swimmer_id == swimmer_id, PersonalBest.discipline_id == discipline_id
         )
-        .first()
-    )
+    ).first()
 
     if not personal_best:
         raise HTTPException(status_code=404, detail="Personal best not found")
@@ -229,35 +200,34 @@ async def get_personal_best_by_discipline(
 
 
 @router.get("/swimmer/{swimmer_id}/discipline/{discipline_id}/course/{course}")
-async def get_personal_best_by_discipline_and_course(
-    swimmer_id: int, discipline_id: int, course: int, db: Session = Depends(get_db)
+def get_personal_best_by_discipline_and_course(
+    swimmer_id: int, discipline_id: int, course: int, db: DbSession
 ):
     """
     Get personal best for a specific swimmer, discipline, and course.
     """
-    swimmer = db.query(Swimmer).filter(Swimmer.id == swimmer_id).first()
+    swimmer = db.scalars(select(Swimmer).where(Swimmer.id == swimmer_id)).first()
     if not swimmer:
         raise HTTPException(status_code=404, detail="Swimmer not found")
 
-    discipline = db.query(Discipline).filter(Discipline.id == discipline_id).first()
+    discipline = db.scalars(select(Discipline).where(Discipline.id == discipline_id)).first()
     if not discipline:
         raise HTTPException(status_code=404, detail="Discipline not found")
 
     if course not in [25, 50]:
         raise HTTPException(status_code=400, detail="Invalid course. Must be 25 or 50.")
 
-    personal_best = (
-        db.query(PersonalBest)
+    personal_best = db.scalars(
+        select(PersonalBest)
         .join(Swimmer)
         .join(Discipline)
         .join(Course)
-        .filter(
+        .where(
             PersonalBest.swimmer_id == swimmer_id,
             PersonalBest.discipline_id == discipline_id,
             Course.length == course,
         )
-        .first()
-    )
+    ).first()
     if not personal_best:
         raise HTTPException(status_code=404, detail="Personal best not found")
 

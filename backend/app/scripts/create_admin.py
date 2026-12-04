@@ -6,6 +6,7 @@ Usage: python -m app.scripts.create_admin
 import sys
 from getpass import getpass
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import get_password_hash
@@ -17,7 +18,7 @@ def create_admin_user(username: str, password: str) -> None:
     """Create an admin user in the database."""
     db: Session = SessionLocal()
     try:
-        existing_user = db.query(User).filter(User.username == username).first()
+        existing_user = db.scalars(select(User).where(User.username == username)).first()
         if existing_user:
             print(f"Error: User '{username}' already exists.")
             return

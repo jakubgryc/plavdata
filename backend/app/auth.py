@@ -2,31 +2,22 @@
 Authentication utilities for JWT token handling and password hashing.
 """
 
-import os
-from datetime import datetime, timedelta, UTC
-from typing import Annotated, Optional
+from datetime import UTC, datetime, timedelta
+from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from jose import JWTError, jwt
-from sqlalchemy import or_
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.db import get_db
-from app.models import User
+from app.models import User, UserRole
 
-# Configuration
-ENV = os.getenv("ENV", "development")
-
-if ENV == "development":
-    SECRET_KEY = os.getenv("SECRET_KEY", "dev_secret_key")
-else:
-    SECRET_KEY = os.getenv("SECRET_KEY")
-
-    if not SECRET_KEY:
-        raise RuntimeError("SECRET_KEY environment variable must be set in production")
+SECRET_KEY = get_settings().secret_key or "dev_secret_key"
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60
 
@@ -49,7 +40,7 @@ def get_password_hash(password: str) -> str:
     return ph.hash(password)
 
 
-def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
+def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
     """Create a JWT access token."""
     to_encode = data.copy()
     if expires_delta:
@@ -61,13 +52,11 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     return encoded_jwt
 
 
-def authenticate_user(db: Session, identifier: str, password: str) -> Optional[User]:
+def authenticate_user(db: Session, identifier: str, password: str) -> User | None:
     """Authenticate a user by username or email and password."""
-    user = (
-        db.query(User)
-        .filter(or_(User.username == identifier, User.email == identifier))
-        .first()
-    )
+    user = db.scalars(
+        select(User).where(or_(User.username == identifier, User.email == identifier))
+    ).first()
     if not user:
         return None
     if not verify_password(password, user.hashed_password):
@@ -97,10 +86,10 @@ def get_current_user(
         username: str = payload.get("sub")
         if username is None:
             raise credentials_exception
-    except JWTError:
-        raise credentials_exception
+    except jwt.InvalidTokenError as exc:
+        raise credentials_exception from exc
 
-    user = db.query(User).filter(User.username == username).first()
+    user = db.scalars(select(User).where(User.username == username)).first()
     if user is None:
         raise credentials_exception
 
@@ -120,7 +109,7 @@ def get_current_admin(
     Dependency that requires the current user to have the admin role.
     Raises HTTPException(403) if the user is not an admin.
     """
-    if current_user.role != "admin":
+    if current_user.role != UserRole.ADMIN:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Admin access required",

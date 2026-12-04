@@ -3,29 +3,95 @@ name = "backend"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 dependencies = [
     "alembic>=1.18.4",
     "argon2-cffi>=25.1.0",
-    "beautifulsoup4>=4.13.3",
-    "cryptography>=46.0.4",
     "fastapi>=0.115.12",
-    "lxml>=6.0.1",
-    "openpyxl>=3.1.5",
-    "psycopg2-binary>=2.9.12",
-    "pyaml>=25.7.0",
-    "python-jose[cryptography]>=3.5.0",
+    "psycopg[binary]>=3.2",
+    "pydantic>=2.12",
+    "pydantic-settings>=2.6",
+    "pyjwt>=2.9",
     "python-logging-loki>=0.3.1",
     "requests>=2.32.3",
     "slowapi>=0.1.9",
-    "sqlalchemy>=2.0.40",
-    "sqlmodel>=0.0.24",
-    "unidecode>=1.4.0",
+    "sqlalchemy>=2.0.44",
     "uvicorn>=0.34.0",
 ]
 
 [dependency-groups]
 dev = [
-    "black>=25.1.0",
     "ruff>=0.11.2",
 ]
+
+[tool.ruff]
+# Target minimum Python version (Ruff also auto-detects `project.requires-python` if present)
+target-version = "py314"
+
+line-length = 100
+indent-width = 4
+
+# Exclude common generated or third-party directories
+exclude = [
+    ".git",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".venv",
+    "build",
+    "dist",
+]
+
+[tool.ruff.lint]
+# Selected rule sets
+select = [
+    "E4", "E7", "E9", # pycodestyle errors
+    "W",              # pycodestyle warnings
+    "F",              # Pyflakes (catches undefined vars, unused imports, etc.)
+    "I",              # isort (clean, grouped import statements)
+    "B",              # flake8-bugbear (common bugs and design gotchas)
+    "UP",             # pyupgrade (modernizes old Python syntax)
+    "SIM",            # flake8-simplify (simplifies nested logic / idioms)
+    "RUF",            # Ruff-specific rules and fixes
+    "ASYNC",          # blocking calls inside async code
+    "FAST",           # FastAPI-specific (Annotated dependencies etc.)
+    "PERF",           # performance anti-patterns
+    "T20",            # no print()
+]
+
+# Rules to ignore globally
+ignore = [
+    # Handled automatically by the formatter (formatting overlaps)
+    "E501", # Line too long (formatter handles wrapping)
+    # Common Bugbear rules that are often noisy in clean design patterns
+    "B008", # Do not perform function call in argument defaults (needed for FastAPI/Typer Depends)
+    # Czech text intentionally uses typographic dashes and the × sign
+    "RUF001", "RUF002", "RUF003",
+]
+
+# Allow autofix for all enabled rules (when `--fix` is passed)
+fixable = ["ALL"]
+unfixable = []
+
+# Treat unused variables beginning with an underscore as intentional
+dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
+
+[tool.ruff.lint.isort]
+# Organize imports cleanly with section markers
+known-first-party = ["app", "scripts"]
+combine-as-imports = true
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = [
+    "F401", # allow unused re-exports
+]
+"app/scripts/*" = [
+    "T201", # interactive CLI scripts report to the terminal with print
+]
+
+[tool.ruff.format]
+# Formatter settings matching Black standard
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "auto"
+docstring-code-format = true
